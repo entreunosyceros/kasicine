@@ -204,12 +204,25 @@ class SettingsRepositoryImplTest {
     }
 
     @Test
-    fun `app skin is Bambi by default and survives a restart`() = runTest {
-        assertEquals(com.shieldstream.tv.model.AppSkin.BAMBI, repository().currentSkin)
+    fun `app skin is Butaca by default and survives a restart`() = runTest {
+        assertEquals(com.shieldstream.tv.model.AppSkin.BUTACA, repository().currentSkin)
 
         repository().setSkin(com.shieldstream.tv.model.AppSkin.GLASS)
 
         assertEquals(com.shieldstream.tv.model.AppSkin.GLASS, repository().currentSkin)
         assertEquals(com.shieldstream.tv.model.AppSkin.GLASS, repository().skin.first())
     }
+    @Test
+    fun `explicit original themes and Butaca survive reopening settings`() = runTest {
+        val skin = com.shieldstream.tv.model.AppSkin.entries
+        for (choice in skin) {
+            repository().setSkin(choice)
+            assertEquals(choice, repository().currentSkin)
+        }
+        repository().setMediaCodecMode(com.shieldstream.tv.model.MediaCodecMode.SYNCHRONOUS)
+        repository().setSkin(com.shieldstream.tv.model.AppSkin.BUTACA)
+        repository().setSkin(com.shieldstream.tv.model.AppSkin.GLASS)
+        assertEquals(com.shieldstream.tv.model.MediaCodecMode.SYNCHRONOUS, repository().mediaCodecMode.first())
+    }
+
 }

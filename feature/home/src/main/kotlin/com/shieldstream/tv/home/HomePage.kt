@@ -400,7 +400,7 @@ internal fun HomePage(
                 text = it.uppercase(Lang.locale),
                 fontFamily = DisplayFont,
                 fontSize = 30.sp,
-                color = AppColors.Accent,
+                color = AppColors.AccentText,
                 modifier = Modifier.padding(start = ContentStart, top = 26.dp),
             )
         }

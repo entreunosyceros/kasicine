@@ -65,6 +65,7 @@ class PhoneConfigControllerTest {
         assertFalse(encoded.contains("tmdb-complete-secret"))
         assertFalse(encoded.contains("alldebrid-complete-secret"))
         assertTrue(encoded.contains("\"addons\":[]"))
+        assertFalse(encoded.contains("\"skin\":")) // El valor histórico BAMBI conserva su representación por defecto.
     }
 
     @Test
@@ -289,6 +290,17 @@ class PhoneConfigControllerTest {
         } catch (_: IllegalArgumentException) {
             coVerify(exactly = 0) { settings.setLanguage(any()) }
         }
+    }
+
+    @Test
+    fun `remote preference accepts Butaca and preserves it when other settings are saved`() = runTest {
+        every { settings.skin } returns MutableStateFlow(com.shieldstream.tv.model.AppSkin.BUTACA)
+        assertEquals("BUTACA", controller.snapshot().preferences.skin)
+        assertTrue(Json.encodeToString(controller.snapshot()).contains("\"skin\":\"BUTACA\""))
+        assertTrue(controller.update(update().copy(skin = "BUTACA")) is PhoneConfigUpdateResult.Success)
+        coVerify(exactly = 1) { settings.setSkin(com.shieldstream.tv.model.AppSkin.BUTACA) }
+        assertTrue(controller.update(update(lightweightUi = true)) is PhoneConfigUpdateResult.Success)
+        coVerify(exactly = 1) { settings.setSkin(any()) }
     }
 
     private fun update(

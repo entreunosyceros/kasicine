@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.shieldstream.tv.model.AppSkin
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.Choice
-import com.shieldstream.tv.ui.theme.AppColors
 import com.shieldstream.tv.ui.theme.skinPreview
 import com.shieldstream.tv.strings.R as StringsR
 
@@ -40,6 +39,7 @@ internal fun SkinSetting(viewModel: SettingsViewModel = hiltViewModel()) {
                         AppSkin.BAMBI -> StringsR.string.settings_skin_bambi
                         AppSkin.OLED -> StringsR.string.settings_skin_oled
                         AppSkin.GLASS -> StringsR.string.settings_skin_glass
+                        AppSkin.BUTACA -> StringsR.string.settings_skin_butaca
                     },
                 ),
                 sample = { SkinSample(skin) },
@@ -62,7 +62,7 @@ private fun SkinSample(skin: AppSkin) {
             .border(1.dp, Color.White.copy(alpha = 0.18f), frame)
             .padding(8.dp),
     ) {
-        Box(Modifier.size(width = 34.dp, height = 9.dp).background(AppColors.Accent, preview.button))
+        Box(Modifier.size(width = 34.dp, height = 9.dp).background(preview.accent, preview.button))
         // Dos filas de carátulas horizontales, como en Inicio.
         repeat(2) {
             Spacer(Modifier.height(if (it == 0) 6.dp else 4.dp))

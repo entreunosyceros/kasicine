@@ -55,7 +55,7 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                 Image(painterResource(com.shieldstream.tv.ui.R.drawable.bambi_logo), "KasiCine", Modifier.size(64.dp))
                 Column {
                     Text("KasiCine", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text(localizedStringResource(StringsR.string.settings_updates), color = AppColors.Accent, fontSize = 20.sp)
+                    Text(localizedStringResource(StringsR.string.settings_updates), color = AppColors.AccentText, fontSize = 20.sp)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -81,7 +81,7 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                     Text(localizedStringResource(StringsR.string.update_current_version, state.current), color = Color.White)
                 }
                 if (update != null) {
-                    Text(localizedStringResource(StringsR.string.update_info, update.version, update.versionCode.toString(), formatBytes(update.sizeBytes)), color = AppColors.Accent)
+                    Text(localizedStringResource(StringsR.string.update_info, update.version, update.versionCode.toString(), formatBytes(update.sizeBytes)), color = AppColors.AccentText)
                 }
                 when (state) {
                     is UpdateState.Available -> Notes(state.update)
@@ -91,7 +91,7 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                     }
                     is UpdateState.NeedsPermission -> {
                         Text(localizedStringResource(StringsR.string.settings_android_asks_to_allow_bambi_to_install), color = Color.White)
-                        if (permissionUnavailable) Text(localizedStringResource(StringsR.string.update_permission_unavailable), color = AppColors.Accent)
+                        if (permissionUnavailable) Text(localizedStringResource(StringsR.string.update_permission_unavailable), color = AppColors.AccentText)
                     }
                     is UpdateState.Installing -> Text(localizedStringResource(StringsR.string.settings_press_install_in_android_s_window), color = Color.White)
                     else -> Unit

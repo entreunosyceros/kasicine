@@ -2,6 +2,7 @@ package com.shieldstream.tv.ui.component
 
 import com.shieldstream.tv.ui.theme.glassRim
 import com.shieldstream.tv.ui.theme.AppShapes
+import com.shieldstream.tv.ui.theme.AppColors
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -39,11 +40,11 @@ fun TvButton(
     var focused by remember { mutableStateOf(false) }
     val duration = if (LocalLightweightUi.current) 0 else 150
     val background by animateColorAsState(
-        if (focused) Color.White else Color.White.copy(alpha = 0.16f),
+        if (focused) AppColors.ButtonFocused else AppColors.ButtonBackground,
         tween(duration),
         label = "buttonBackground",
     )
-    val content by animateColorAsState(if (focused) Color.Black else Color.White, tween(duration), label = "buttonContent")
+    val content by animateColorAsState(if (focused) AppColors.ButtonFocusedText else Color.White, tween(duration), label = "buttonContent")
 
     Row(
         modifier = modifier

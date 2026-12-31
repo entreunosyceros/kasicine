@@ -204,7 +204,7 @@ function render(){
   const preferences=$('preferences');preferences.replaceChildren();
   const skinCard=element('div','card'),skinLabel=element('label','',t.skin),skinSelect=document.createElement('select');
   skinSelect.id='pref-skin';skinLabel.htmlFor='pref-skin';
-  for(const [value,name] of [['BAMBI','KasiCine'],['OLED','OLED'],['GLASS',t.skinGlass]]){const option=element('option','',name);option.value=value;skinSelect.append(option)}
+  for(const [value,name] of [['BAMBI','KasiCine'],['OLED','OLED'],['GLASS',t.skinGlass],['BUTACA','Butaca']]){const option=element('option','',name);option.value=value;skinSelect.append(option)}
   skinSelect.value=config.preferences.skin||'BAMBI';skinSelect.addEventListener('change',()=>config.preferences.skin=skinSelect.value);
   skinCard.append(skinLabel,skinSelect);preferences.append(skinCard);
   for(const [id,title] of [['lightweightUi',t.lightweightUi],['experimentalSubtitleSync',t.experimentalSubtitleSync],['autoNextEpisode',t.autoNextEpisode],['infiniteCatalog',t.infiniteCatalog],['addonsOnlySources',t.addonsOnlySources],['onlyReleased',t.onlyReleased],['autoSoftwareAudio',t.autoSoftwareAudio],['askRating',t.askRating]]){

@@ -441,7 +441,7 @@ internal fun OptionRow(option: TrackOption, onClick: () -> Unit, modifier: Modif
     ) {
         Text(
             text = if (option.selected) "✓" else "",
-            color = if (focused) Color.Black else AppColors.Accent,
+            color = if (focused) Color.Black else AppColors.AccentText,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             modifier = Modifier.width(24.dp),
         )

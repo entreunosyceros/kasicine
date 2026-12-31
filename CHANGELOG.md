@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.6] - KasiCine
+
+- Tema Butaca, basado en Cristal, con paleta morada y acento propio. Es el tema inicial cuando no existe una elección guardada.
+- Se conservan KasiCine, OLED y Cristal, así como las preferencias explícitas anteriores.
+- Ventana Acerca de con foco inicial en la cabecera, información desplazable con el mando, enlaces y restauración del foco al cerrar.
+- Comparación de navegación y consumo de recursos. Se mantienen los mecanismos originales de optimización.
+
 ## [0.1.5] - KasiCine
 
 - Actualización manual mediante GitHub Releases del repositorio oficial, también en las APK debug de distribución.

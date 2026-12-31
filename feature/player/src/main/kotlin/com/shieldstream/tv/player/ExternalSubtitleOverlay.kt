@@ -93,7 +93,7 @@ internal fun SubtitleSyncBar(timing: SubtitleTiming, status: SyncStatus, modifie
             Spacer(Modifier.width(24.dp))
             Text(
                 text = timing.describe(texts),
-                color = AppColors.Accent,
+                color = AppColors.AccentText,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
             )
         }

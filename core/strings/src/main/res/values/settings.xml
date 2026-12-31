@@ -135,10 +135,11 @@
     <string name="settings_intro_always_summary">On: plays every time you open KasiCine. Off: only when the app starts or when Home and its artwork need reloading (after more than 30 minutes away).</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_skin">App theme</string>
-    <string name="settings_skin_summary">The whole app updates right away. The accent colour is still your profile\'s.</string>
+    <string name="settings_skin_summary">The whole app updates right away. Butaca uses its own purple accent; other themes use your profile accent.</string>
     <string name="settings_skin_bambi">KasiCine</string>
     <string name="settings_skin_oled">OLED</string>
     <string name="settings_skin_glass">Glass</string>
+    <string name="settings_skin_butaca">Butaca</string>
     <string name="settings_soft_backdrops">Soft backgrounds</string>
     <string name="settings_soft_backdrops_summary">Blurs the artwork behind the Home rows so titles stand out. The lightweight interface has no artwork there.</string>
     <string name="settings_high_res_backdrops">High-resolution backgrounds</string>

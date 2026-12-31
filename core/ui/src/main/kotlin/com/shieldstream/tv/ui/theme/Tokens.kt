@@ -17,7 +17,7 @@ import com.shieldstream.tv.model.ProfileTheme
  * Bambi marca progreso, selección, novedades y los indicadores activos.
  */
 object AppColors {
-    private var skin by mutableStateOf(Skins.of(AppSkin.BAMBI))
+    private var skin by mutableStateOf(Skins.of(AppSkin.DEFAULT))
 
     /** Tema visual activo. Todo lo de abajo que dependa de él se lee como estado de Compose. */
     internal val Skin: SkinTokens get() = skin
@@ -76,24 +76,29 @@ object AppColors {
         skin = Skins.of(value)
     }
 
-    /** Acento del perfil activo: progreso, selección e indicadores activos. */
-    var Accent by mutableStateOf(Color(0xFFE50914))
-        private set
+    private var profileTheme by mutableStateOf(ProfileTheme.BAMBI)
+    internal val ProfileAccent: Color get() = Color(profileTheme.accent)
+
+    /** Butaca usa su propio acento, los otros temas conservan el acento del perfil. */
+    val Accent: Color get() = skin.accent ?: ProfileAccent
+    val AccentText: Color get() = skin.accentText ?: Accent
+    val FocusOutline: Color get() = skin.focusOutline
+    val ButtonBackground: Color get() = skin.buttonBackground
+    val ButtonFocused: Color get() = skin.buttonFocused
+    val ButtonFocusedText: Color get() = skin.buttonFocusedText
+    val SecondaryText: Color get() = skin.secondaryText
 
     /** Variante oscura del acento (degradados y estados secundarios). */
-    var AccentDark by mutableStateOf(Color(0xFF8C0610))
-        private set
+    val AccentDark: Color get() = skin.accentDark ?: Color(profileTheme.accentDark)
 
     /** Content drawn on [Accent]. */
-    var OnAccent by mutableStateOf(Color.White)
-        private set
+    val OnAccent: Color get() = if (skin.accent != null) Color.White else Color(profileTheme.onAccent)
 
     /**
      * The single accent: "new" dots and counts, progress bars, the active rail marker and small
      * section labels. Keep it to small details; large accent areas compete with the artwork.
      */
-    var Highlight by mutableStateOf(Color(0xFFE50914))
-        private set
+    val Highlight: Color get() = skin.highlight ?: Accent
 
     /** Restricted age ratings only. */
     val Alert = Color(0xFFE50914)
@@ -107,10 +112,7 @@ object AppColors {
 
     /** Aplica el acento del perfil. Las pantallas leen estos valores como estado de Compose. */
     fun applyTheme(theme: ProfileTheme) {
-        Accent = Color(theme.accent)
-        AccentDark = Color(theme.accentDark)
-        OnAccent = Color(theme.onAccent)
-        Highlight = Color(theme.accent)
+        profileTheme = theme
     }
 }
 

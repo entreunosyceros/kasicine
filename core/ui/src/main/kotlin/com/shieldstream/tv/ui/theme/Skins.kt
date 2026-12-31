@@ -14,8 +14,17 @@ import com.shieldstream.tv.model.AppSkin
  * Todo lo que un tema puede cambiar. Los valores por defecto son los de Bambi: para añadir un tema basta con otra
  * instancia en [Skins] que cambie lo que quiera, sin tocar las pantallas.
  */
-internal class SkinTokens(
+internal data class SkinTokens(
     val canvas: Color = Color.Black,
+    val accent: Color? = null,
+    val accentDark: Color? = null,
+    val accentText: Color? = null,
+    val highlight: Color? = null,
+    val focusOutline: Color = Color.White,
+    val buttonBackground: Color = Color.White.copy(alpha = 0.16f),
+    val buttonFocused: Color = Color.White,
+    val buttonFocusedText: Color = Color.Black,
+    val secondaryText: Color = Color.White,
     val background: Color = Color(0xFF0E0E10),
     val backgroundRaised: Color = Color(0xFF151622),
     /** Cuánto se tiñe con el acento del perfil la parte de arriba de las pantallas (0 = nada). */
@@ -102,23 +111,52 @@ internal object Skins {
         sampleImage = RoundedCornerShape(8.dp),
     )
 
+    // Cristal es la referencia: se conservan todas sus formas, brillos, transparencias y menú flotante.
+    private val butaca = glass.copy(
+        canvas = Color(0xFF151021),
+        background = Color(0xFF151021),
+        backgroundRaised = Color(0xFF21182F),
+        accent = Color(0xFF7843C7),
+        accentDark = Color(0xFF4F2A85),
+        accentText = Color(0xFFAE85F5),
+        highlight = Color(0xFF9B6CE3),
+        focusOutline = Color(0xFFAE85F5),
+        buttonBackground = Color(0xFF7843C7).copy(alpha = 0.16f),
+        buttonFocused = Color(0xFF7843C7),
+        buttonFocusedText = Color.White,
+        secondaryText = Color(0xFFE5E0F0),
+        surface = Color(0xFF2B213E),
+        surfaceFocused = Color(0xFF40305B),
+        field = Color(0xFF191322),
+        inset = Color(0xFF191322),
+        dialog = Color(0xFF21182F),
+        key = Color(0xFF2B213E),
+        keyOutline = Color(0xFF604B80).copy(alpha = 0.55f),
+        chipTop = Color(0xFF38264F),
+        chipBottom = Color(0xFF2B213E),
+        placeholder = Color(0xFF2B213E),
+        skeleton = Color(0xFF2B213E),
+        outline = Color(0xFF604B80),
+    )
+
     fun of(skin: AppSkin): SkinTokens = when (skin) {
         AppSkin.BAMBI -> bambi
         AppSkin.OLED -> oled
         AppSkin.GLASS -> glass
+        AppSkin.BUTACA -> butaca
     }
 }
 
 /** Colores mínimos de un tema para dibujar su muestra en Ajustes sin activarlo. */
-class SkinPreview(val canvas: Color, val surface: Color, val outline: Color, val image: Shape, val button: Shape)
+class SkinPreview(val canvas: Color, val surface: Color, val outline: Color, val image: Shape, val button: Shape, val accent: Color)
 
-fun skinPreview(skin: AppSkin): SkinPreview = Skins.of(skin).let { SkinPreview(it.canvas, it.surface, it.outline, it.sampleImage, it.button) }
+fun skinPreview(skin: AppSkin): SkinPreview = Skins.of(skin).let { SkinPreview(it.canvas, it.surface, it.outline, it.sampleImage, it.button, it.accent ?: AppColors.ProfileAccent) }
 
 /** Borde de una tarjeta: blanco con foco; sin foco, el de cristal del tema o el fino de siempre. */
 fun Modifier.cardOutline(focused: Boolean, shape: Shape, focusedWidth: Dp = 2.dp): Modifier {
     val rim = AppColors.Rim
     return when {
-        focused -> border(focusedWidth, Color.White, shape)
+        focused -> border(focusedWidth, AppColors.FocusOutline, shape)
         rim != null -> border(1.dp, rim, shape)
         else -> border(1.dp, AppColors.Outline, shape)
     }

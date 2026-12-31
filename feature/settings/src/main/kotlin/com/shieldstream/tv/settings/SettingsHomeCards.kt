@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -17,6 +18,7 @@ import com.shieldstream.tv.domain.SettingsRepository
 import com.shieldstream.tv.model.AppLanguage
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.Choice
+import com.shieldstream.tv.ui.component.requestFocusWithRetry
 import com.shieldstream.tv.strings.R as StringsR
 
 // Ajustes → Apariencia, Inicio, idioma, avisos y versión.
@@ -202,11 +204,19 @@ internal fun AboutSetting() {
     val version = info?.versionName ?: "?"
     val code = info?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() }
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var restoreFocus by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val rowRequester = LocalRowSlot.current?.requester
+    LaunchedEffect(open) {
+        if (!open && restoreFocus) {
+            rowRequester?.requestFocusWithRetry()
+            restoreFocus = false
+        }
+    }
     OpenSetting(
         title = localizedStringResource(StringsR.string.about_kasicine),
         help = localizedStringResource(StringsR.string.settings_catalog_by_tmdb_sources_from_torrentio_playback),
         value = localizedStringResource(StringsR.string.settings_version, version),
-        onClick = { open = true },
+        onClick = { restoreFocus = true; open = true },
     )
     if (open) AboutKasiCineDialog(version, code?.toString() ?: "?", onClose = { open = false })
 }
