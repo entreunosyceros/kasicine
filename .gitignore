@@ -1,0 +1,46 @@
+# Gradle, Android e IDE
+.gradle/
+.kotlin/
+**/build/
+.externalNativeBuild/
+.cxx/
+.idea/
+*.iml
+local.properties
+*.apk
+*.apk.sha256
+/kasicine-update.json
+*.aab
+*.apks
+/dist/
+/releases/
+
+# Credenciales y firma
+keystore/
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+credentials.*
+secrets.*
+.public_build
+
+# Archivos privados y de trabajo
+.codex/
+.agents/
+.aws/
+/evidence/
+/diagnostics/
+/diagnosticos/
+/backups/
+*.log
+*.bak
+*.tmp
+*.swp
+__pycache__/
+.DS_Store
+Thumbs.db
