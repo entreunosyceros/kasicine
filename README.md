@@ -18,7 +18,9 @@ La aplicación no incluye contenidos audiovisuales propios ni proporciona suscri
 ## Características
 
 <div align="center">
-<img width="1280" height="720" alt="kasicine-pantalla-ficha-pelicula" src="https://github.com/user-attachments/assets/65f73fbe-e300-403a-846b-f1cbdc92b2c4" />
+
+<img width="1280" height="720" alt="kasicine-inicio" src="https://github.com/user-attachments/assets/c9d7408c-63a8-4bde-9361-271624603476" />
+
 </div>
 
 - Interfaz horizontal para televisión con navegación mediante mando D-pad y búsqueda de películas, series y episodios.
@@ -32,8 +34,7 @@ La aplicación no incluye contenidos audiovisuales propios ni proporciona suscri
 ## Instalación
 
 <div align="center">
-
-<img width="1280" height="720" alt="kasicine-inicio" src="https://github.com/user-attachments/assets/c9d7408c-63a8-4bde-9361-271624603476" />
+<img width="1280" height="720" alt="kasicine-pantalla-peliculas" src="https://github.com/user-attachments/assets/ecedc022-3c70-4b03-bad4-0373af7011ab" />
 
 </div>
 
