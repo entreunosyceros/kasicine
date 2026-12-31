@@ -8,6 +8,7 @@
 
 [Versión 0.1.5](https://github.com/entreunosyceros/kasicine/releases) · Android 5.0+ (API 21) · [GPL-3.0](LICENSE)
 
+
 </div>
 
 KasiCine organiza, explora y reproduce películas y series mediante servicios configurados por cada usuario. El núcleo de la aplicación está basado en [Bambi 1.0.12](https://github.com/grodri99/bambi/tree/v1.0.12), con identidad visual propia y algunas mejoras de estabilidad, compatibilidad multimedia y administración desde el teléfono o el ordenador, que es lo que a mi me hacía falta.
@@ -15,6 +16,10 @@ KasiCine organiza, explora y reproduce películas y series mediante servicios co
 La aplicación no incluye contenidos audiovisuales propios ni proporciona suscripciones, cuentas o credenciales de servicios externos. Los archivos multimedia de las pruebas son fixtures técnicos.
 
 ## Características
+
+<div align="center">
+<img width="1280" height="720" alt="kasicine-pantalla-ficha-pelicula" src="https://github.com/user-attachments/assets/65f73fbe-e300-403a-846b-f1cbdc92b2c4" />
+</div>
 
 - Interfaz horizontal para televisión con navegación mediante mando D-pad y búsqueda de películas, series y episodios.
 - Catálogo y fichas con metadatos de TMDB, perfiles locales, listas, progreso, historial y filtros de calidad e idioma.
@@ -25,6 +30,12 @@ La aplicación no incluye contenidos audiovisuales propios ni proporciona suscri
 - Diagnóstico multimedia exportable y consulta manual de actualizaciones desde GitHub Releases.
 
 ## Instalación
+
+<div align="center">
+
+<img width="1280" height="720" alt="kasicine-inicio" src="https://github.com/user-attachments/assets/c9d7408c-63a8-4bde-9361-271624603476" />
+
+</div>
 
 KasiCine está desarrollado para Android TV, Google TV y Android Box compatibles. Requiere Android 5.0 o posterior. El paquete de distribución es `com.entreunosyceros.kasicine` y contiene las ABI `arm64-v8a`, `armeabi-v7a`, `x86` y `x86_64`.
 
@@ -51,6 +62,12 @@ Los proveedores configurables incluyen Torrentio, Peerflix, Comet y addons compa
 
 ### Trakt y TMDB
 
+<div align="center">
+
+<img width="1280" height="720" alt="kasicine-pantalla-buscar" src="https://github.com/user-attachments/assets/30a76e4a-994f-411e-8c8e-f60264451512" />
+</div>
+
+
 TMDB requiere una clave API personal para consultar el catálogo. En Ajustes → Cuentas y claves puedes guardarla o modificarla.
 
 Para Trakt, configura tu propio Client ID desde el [portal oficial](https://app.trakt.tv/settings/apps), en los ajustes de KasiCine o mediante la configuración remota. Autoriza después cada perfil con el código de dispositivo. El Client ID se guarda localmente y puede modificarse sin recompilar la aplicación. La integración utiliza el flujo de autorización de dispositivos y no requiere incorporar un Client Secret a la APK.
@@ -61,13 +78,31 @@ En Ajustes → Teléfono y otras TV, abre la configuración remota. Desde un equ
 
 ## Compatibilidad multimedia
 
+<div align="center">
+
+<img width="1280" height="720" alt="kasicine-pantalla-ficha-pelicula" src="https://github.com/user-attachments/assets/5be909e5-9754-4c62-a91b-1ac623951138" />
+
+</div>
+
+
 El motor de reproducción utiliza Media3 y las extensiones multimedia existentes de Bambi, con soporte de formatos H.264, HEVC, AV1, HDR10 y Dolby Vision según las capacidades del dispositivo y del archivo. La selección de audio, subtítulos y calidad respeta las preferencias del usuario.
 
 En Ajustes → Reproducción se puede seleccionar el modo de compatibilidad de MediaCodec (Automático, Síncrono o Asíncrono cuando Android lo permite). Automático utiliza el comportamiento original del motor. El cambio se aplica a las reproducciones siguientes.
 
+<div align="center">
+<img width="1280" height="720" alt="kasicine-pantalla-ficha-pausa-serie" src="https://github.com/user-attachments/assets/34662225-b5b2-4e1a-bdb5-84018f354e9b" />
+
+</div>
+
 La recuperación automática está disponible en Ajustes → Fuentes, con un límite configurable de 1, 3, 5 o 10 intentos totales. Respeta las restricciones de calidad e idioma, el orden de las fuentes y las elecciones manuales. Un error de decodificación puede activar el siguiente candidato compatible. La compatibilidad UHD, HEVC Main10 y HDR depende del hardware; el modo síncrono es una opción de diagnóstico y compatibilidad cuya eficacia debe verificarse en cada dispositivo.
 
 ## Diagnósticos
+
+<div align="center">
+
+<img width="1280" height="720" alt="kasicine-pantalla-ajustes" src="https://github.com/user-attachments/assets/4bd1f9bb-f180-4c3c-b4b4-c141889e6185" />
+</div>
+
 
 En Ajustes → Diagnóstico de reproducción puedes activar el registro detallado, consultar su estado y exportar el informe TXT. Cuando el televisor no dispone de un selector de documentos adecuado, la configuración remota permite descargar el informe autenticado desde un ordenador. El diagnóstico se mantiene local y acotado, con datos de formatos, decodificadores, errores y recuperación.
 
@@ -107,6 +142,11 @@ El proyecto incluye el Gradle Wrapper, las dependencias nativas originales y los
 Consulta el [historial de cambios](CHANGELOG.md) para conocer las versiones.
 
 ## Créditos
+
+<div align="center">
+<img width="1280" height="720" alt="kasicine-pantalla-about" src="https://github.com/user-attachments/assets/928d942e-358c-437f-8cea-b934fef8302b" />****
+
+</div>
 
 - Proyecto original: **[Bambi](https://github.com/grodri99/bambi)** de grodri99 y sus colaboradores.
 - Identidad y modificaciones de KasiCine: **entreunosyceros**.
