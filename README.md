@@ -1,6 +1,7 @@
 <div align="center">
   
-<img width="975" height="844" alt="splash" src="https://github.com/user-attachments/assets/ed66501a-9ff2-4b6f-9883-f7d54d4f812f" />
+
+<img width="1024" height="1024" alt="logo" src="https://github.com/user-attachments/assets/030e70c4-12ac-426d-8bf3-404d7f2f8a5d" />
 
 # KasiCine
 
