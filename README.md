@@ -3,9 +3,7 @@
 
 <img width="1024" height="1024" alt="logo" src="https://github.com/user-attachments/assets/030e70c4-12ac-426d-8bf3-404d7f2f8a5d" />
 
-# KasiCine
-
-**Centro multimedia de código abierto para Android TV y Google TV.**
+# **Centro multimedia de código abierto para Android TV y Google TV.**
 
 [Versión 0.1.9](https://github.com/entreunosyceros/kasicine/releases/tag/v0.1.9) · Android 5.0+ (API 21) · [GPL-3.0](LICENSE)
 
