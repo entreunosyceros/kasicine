@@ -7,11 +7,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -96,6 +100,101 @@ fun WhatToWatchScreen(
     onPlay: (CatalogItem) -> Unit,
     viewModel: WhatToWatchViewModel = hiltViewModel(),
 ) {
+    var ideasOpen by rememberSaveable { mutableStateOf(false) }
+    if (ideasOpen && !viewModel.kids) {
+        androidx.activity.compose.BackHandler { ideasOpen = false }
+        LaunchedEffect(Unit) { viewModel.openIdeas() }
+        WatchIdeasScreen(onOpenItem, onPlay, viewModel)
+        return
+    }
+    val discovery by viewModel.discovery.collectAsStateWithLifecycle()
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(discovery) {
+        val found = discovery as? DiscoveryState.Found ?: return@LaunchedEffect
+        viewModel.cancelDiscovery()
+        onOpenItem(found.item)
+    }
+    androidx.activity.compose.BackHandler(enabled = discovery == DiscoveryState.Loading) { viewModel.cancelDiscovery() }
+    DiscoveryMenu(
+        kids = viewModel.kids,
+        selected = selected,
+        onFocused = { selected = it },
+        discovery = discovery,
+        onAction = { index ->
+            when (index) {
+                0 -> viewModel.discover(com.shieldstream.tv.model.HomeFilter.ALL)
+                1 -> viewModel.discover(com.shieldstream.tv.model.HomeFilter.MOVIES)
+                2 -> viewModel.discover(com.shieldstream.tv.model.HomeFilter.TV)
+                3 -> ideasOpen = true
+            }
+        },
+    )
+}
+
+@Composable
+internal fun DiscoveryMenu(
+    kids: Boolean,
+    selected: Int,
+    onFocused: (Int) -> Unit,
+    discovery: DiscoveryState,
+    onAction: (Int) -> Unit,
+) {
+    val focus = remember { List(4) { FocusRequester() } }
+    LaunchedEffect(Unit) { focus[selected.coerceIn(0, if (kids) 2 else 3)].requestFocusWithRetry() }
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppColors.ScreenGradient)) {
+        val compact = maxHeight < 420.dp
+        val gap = if (compact) 8.dp else 14.dp
+        Column(Modifier.fillMaxSize().padding(horizontal = 36.dp, vertical = if (compact) 12.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(gap)) {
+            Text(catalogText("¿Qué ver hoy?", "What to watch today?"), fontSize = if (compact) 25.sp else 34.sp,
+                color = Color.White, fontFamily = DisplayFont)
+            DiscoveryCard(catalogText("Sorpréndeme", "Surprise me"),
+                catalogText("Descubre una película o serie", "Discover a movie or series"), AppIcons.Bolt,
+                Modifier.weight(1.15f).fillMaxWidth().focusRequester(focus[0]).focusProperties { down = focus[1] },
+                compact, { onFocused(0) }, { onAction(0) })
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                DiscoveryCard(catalogText("Película aleatoria", "Random movie"), catalogText("Una película del catálogo", "A movie from the catalog"), AppIcons.Movie,
+                    Modifier.weight(1f).focusRequester(focus[1]).focusProperties { up = focus[0]; right = focus[2]; if (!kids) down = focus[3] },
+                    compact, { onFocused(1) }, { onAction(1) })
+                DiscoveryCard(catalogText("Serie aleatoria", "Random series"), catalogText("Una serie del catálogo", "A series from the catalog"), AppIcons.Tv,
+                    Modifier.weight(1f).focusRequester(focus[2]).focusProperties { up = focus[0]; left = focus[1]; if (!kids) down = focus[3] },
+                    compact, { onFocused(2) }, { onAction(2) })
+            }
+            if (!kids) DiscoveryCard(catalogText("Ideas según tus preferencias", "Ideas for your preferences"),
+                catalogText("Descubre contenido según tu ánimo, tiempo y compañía", "Discover content for your mood, time and company"), AppIcons.Star,
+                Modifier.weight(0.9f).fillMaxWidth().focusRequester(focus[3]).focusProperties { up = focus[1] },
+                compact, { onFocused(3) }, { onAction(3) })
+            val status = when (discovery) {
+                DiscoveryState.Loading -> catalogText("Buscando… Pulsa Atrás para cancelar.", "Searching… Press Back to cancel.")
+                DiscoveryState.Empty -> catalogText("No hay resultados disponibles.", "No results available.")
+                DiscoveryState.Failed -> catalogText("No se pudo consultar el catálogo. Comprueba la conexión y la configuración de TMDB.", "Could not query the catalog. Check the connection and TMDB settings.")
+                else -> ""
+            }
+            Text(status, color = AppColors.SecondaryText, fontSize = 14.sp, modifier = Modifier.fillMaxWidth().height(36.dp), maxLines = 2)
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryCard(title: String, description: String, icon: ImageVector, modifier: Modifier, compact: Boolean, onFocused: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val background by animateColorAsState(if (focused) AppColors.SurfaceFocused else AppColors.Surface,
+        animationSpec = if (LocalLightweightUi.current) snap() else tween(150), label = "discovery-card")
+    Row(modifier.fillMaxHeight().onFocusChanged { focused = it.isFocused; if (focused) onFocused() }
+        .background(background, AppShapes.Card)
+        .border(if (focused) 2.dp else 1.dp, if (focused) AppColors.FocusOutline else AppColors.Outline, AppShapes.Card)
+        .tvClickable(onClick = onClick).padding(horizontal = if (compact) 14.dp else 26.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 22.dp)) {
+        Icon(icon, contentDescription = null, tint = AppColors.AccentText, modifier = Modifier.size(if (compact) 30.dp else 48.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color.White, fontSize = if (compact) 18.sp else 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Text(description, color = AppColors.SecondaryText, fontSize = if (compact) 12.sp else 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun WatchIdeasScreen(onOpenItem: (CatalogItem) -> Unit, onPlay: (CatalogItem) -> Unit, viewModel: WhatToWatchViewModel) {
     val pick by viewModel.pick.collectAsStateWithLifecycle()
     val ideas by viewModel.ideas.collectAsStateWithLifecycle()
     var zone by rememberSaveable { mutableStateOf(Zone.MOOD) }

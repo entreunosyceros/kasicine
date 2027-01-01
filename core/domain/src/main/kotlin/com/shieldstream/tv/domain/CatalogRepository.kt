@@ -31,6 +31,9 @@ interface CatalogRepository {
 
     suspend fun getCategoryRows(category: Category, filter: HomeFilter): List<CatalogRow>
 
+    /** A bounded discovery sample from the general catalog, independent of watch history. */
+    suspend fun randomCatalogItem(filter: HomeFilter, recent: Set<String>, random: kotlin.random.Random = kotlin.random.Random): CatalogItem? = null
+
     suspend fun trending(): List<CatalogItem>
 
     suspend fun search(query: String): List<CatalogItem>

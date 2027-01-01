@@ -37,12 +37,13 @@ class YearReviewRepositoryImpl @Inject constructor(
     private val cache = ConcurrentHashMap<String, Cached>()
 
     override suspend fun load(year: Int): YearReview? {
-        val cacheKey = "${profiles.active.value.id}:$year:${Lang.current.code}"
+        val zone = java.util.TimeZone.getDefault()
+        val cacheKey = "${profiles.active.value.id}:$year:${Lang.current.code}:${zone.id}"
         cache[cacheKey]?.takeIf { System.currentTimeMillis() - it.at < CACHE_MS }?.let { return it.value }
-        val from = startOf(year)
-        val to = startOf(year + 1)
+        val from = startOf(year, zone)
+        val to = startOf(year + 1, zone)
         val plays = orNull { trakt.history(from, to) } ?: localPlays(from, to)
-        val stats = YearStats.of(year, plays) ?: return null
+        val stats = YearStats.of(year, plays, zone) ?: return null
         // Con los que más tiempo han ocupado sale lo mismo que con todos, y son muchas menos peticiones.
         val details = stats.titles.take(MAX_TITLES).mapConcurrent(concurrency = 6) { time -> orNull { detail(time) } }.filterNotNull()
         return summarize(stats, details).also { cache[cacheKey] = Cached(System.currentTimeMillis(), it) }
@@ -93,7 +94,7 @@ class YearReviewRepositoryImpl @Inject constructor(
         null
     }
 
-    private fun startOf(year: Int): Long = Calendar.getInstance().apply {
+    private fun startOf(year: Int, zone: java.util.TimeZone): Long = Calendar.getInstance(zone).apply {
         clear()
         set(year, Calendar.JANUARY, 1)
     }.timeInMillis

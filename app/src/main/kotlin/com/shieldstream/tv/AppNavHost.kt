@@ -65,6 +65,7 @@ fun AppNavHost(
     resumeIntro: StateFlow<ResumeIntro?>,
     onResumeIntroDone: (ResumeIntro) -> Unit,
     screensaverMinutes: Int = 0,
+    showYearReview: Boolean = true,
     remote: com.shieldstream.tv.domain.RemoteBridge? = null,
 ) {
     val navController = rememberNavController()
@@ -220,7 +221,8 @@ fun AppNavHost(
                 onExit = onExit,
                 onOpenDownloads = { if (entry.isVisible()) navController.navigate("downloads") },
                 onWhatToWatch = { if (entry.isVisible()) navController.navigate("what_to_watch") },
-                onOpenYear = { if (entry.isVisible()) navController.navigate("year") },
+                onOpenYear = { year -> if (entry.isVisible()) navController.navigate("year/$year") },
+                showYearReview = showYearReview,
                 kids = active.kids,
                 profileInitial = active.initial,
                 profileAvatar = active.avatar,
@@ -297,7 +299,7 @@ fun AppNavHost(
                 },
             )
         }
-        composable("year") {
+        composable("year/{year}") {
             com.shieldstream.tv.home.YearReviewScreen()
         }
         composable("downloads") { entry ->
@@ -449,7 +451,7 @@ private val NO_RESUME_INTRO_ROUTES = setOf("intro", "player", "setup", "phone_se
 /** Donde no sale el salvapantallas: vídeos y pantallas con un QR o una clave que hay que tener a la vista. */
 private val NO_SCREENSAVER_ROUTES = setOf(
     "player", "setup", "setup_again", "phone_setup", "phone_setup_again", "phone_config", "phone_remote", "trakt_connect/{id}", "profile_loading",
-    "year",
+    "year/{year}",
 )
 
 /** Donde no se abre lo que llega de otra tele: un vídeo, la configuración y hasta que se elige perfil. */

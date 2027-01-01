@@ -430,11 +430,20 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    private var diagnosticAttemptReason = "initial"
+
     private fun playFrom(from: Int, explicit: Boolean = false, revisit: Boolean = false, reuseAttempt: Boolean = false, single: Boolean = false) {
         if (!playbackVisible) return
         val previous = sourceResolutionJob
         previous?.cancel()
         pendingSourceIndex = from
+        diagnosticAttemptReason = when {
+            reuseAttempt -> "reuse_attempt"
+            explicit -> "manual_retry"
+            revisit -> "fallback_revisit"
+            recovering -> "automatic_recovery"
+            else -> "initial"
+        }
         _uiState.value = PlayerUiState.Resolving(texts.get(StringsR.string.player_preparing), (sourceFailover.attempts + 1).coerceAtMost(sourceFailover.attemptLimit), sourceFailover.attemptLimit)
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
             previous?.cancelAndJoin()
@@ -445,10 +454,20 @@ class PlayerViewModel @Inject constructor(
             }
             if (!playbackVisible) return@launch
             val allowAlternatives = automaticRecovery && playbackSnapshot?.manualPick != true
-            playbackReport.record(diagnosticSession, DiagnosticPhase.RESOLVE, attemptDetail(from), memory = true)
             sourceFailover.resolve(from, allowAlternatives = !single && (allowAlternatives || explicit), revisit = revisit, reuseAttempt = reuseAttempt, recovering = recovering).collect { event ->
                 if (!playbackVisible) return@collect
                 when (event) {
+                    is SourceResolutionEvent.Attempt -> {
+                        pendingSourceIndex = event.index
+                        val phase = if (event.changing) DiagnosticPhase.RECOVERY_NEXT else DiagnosticPhase.RESOLVE
+                        playbackReport.record(diagnosticSession, phase, DiagnosticDetail.sourceResolution(event.index + 1, sourceFailover.attempts, sourceFailover.attemptLimit, queueSnapshot.size, event.language, "start", 0), memory = true)
+                        if (event.changing) _uiState.value = PlayerUiState.Resolving(
+                            texts.get(StringsR.string.player_recovery_next), sourceFailover.attempts, sourceFailover.attemptLimit)
+                    }
+                    is SourceResolutionEvent.Outcome -> {
+                        val phase = if (event.kind == "ready") DiagnosticPhase.RESOLVED else DiagnosticPhase.RESOLUTION_ERROR
+                        playbackReport.record(diagnosticSession, phase, DiagnosticDetail.sourceResolution(event.index + 1, sourceFailover.attempts, sourceFailover.attemptLimit, queueSnapshot.size, event.language, event.kind, event.durationMs), memory = event.kind == "ready")
+                    }
                     is SourceResolutionEvent.Resolving -> {
                         pendingSourceIndex = event.attempt - 1
                         _uiState.value = PlayerUiState.Resolving(event.message, sourceFailover.attempts, sourceFailover.attemptLimit)
@@ -463,8 +482,14 @@ class PlayerViewModel @Inject constructor(
                     }
                     is SourceResolutionEvent.Error -> {
                         pendingSourceIndex = null
-                        playbackReport.record(diagnosticSession, DiagnosticPhase.RESOLUTION_ERROR, memory = true)
-                        if (recovering || playbackSnapshot?.manualPick == true) showRecoveryError(event.message) else sourceFailed(event.message)
+                        val reason = when {
+                            event.terminal -> "account_or_access"
+                            event.limitReached -> "attempt_limit"
+                            else -> "resolution_exhausted"
+                        }
+                        playbackReport.record(diagnosticSession, if (event.terminal) DiagnosticPhase.RESOLUTION_ERROR else DiagnosticPhase.RECOVERY_EXHAUSTED, DiagnosticDetail.sourceAttempt(sourceFailover.queueIndex + 1, sourceFailover.attempts, sourceFailover.attemptLimit, queueSnapshot.size, reason), memory = true)
+                        val message = if (event.limitReached) texts.get(StringsR.string.player_recovery_exhausted) + "\n" + event.message else event.message
+                        if (recovering || playbackSnapshot?.manualPick == true) showRecoveryError(message) else sourceFailed(message)
                     }
                 }
             }
@@ -474,7 +499,7 @@ class PlayerViewModel @Inject constructor(
     }
 
     private fun attemptDetail(index: Int) =
-        DiagnosticDetail.sourceAttempt(index + 1, sourceFailover.attempts, sourceFailover.attemptLimit)
+        DiagnosticDetail.sourceAttempt(index + 1, sourceFailover.attempts, sourceFailover.attemptLimit, queueSnapshot.size, diagnosticAttemptReason)
 
     private fun recoverySucceeded() {
         if (!recovering) return
@@ -514,7 +539,6 @@ class PlayerViewModel @Inject constructor(
 
     private fun onSourceReady(event: SourceResolutionEvent.Ready) {
         trace("source_resolved", "attempt=${event.index + 1}")
-        playbackReport.record(diagnosticSession, DiagnosticPhase.RESOLVED, attemptDetail(event.index), memory = true)
         resolvedUrl = event.url
         errorSlate = false
         playbackRetries = 0
@@ -1309,11 +1333,11 @@ class PlayerViewModel @Inject constructor(
 
                 override fun onPlayerError(error: PlaybackException) {
                     if (!isCurrent(player)) return
-                    val detail = if (playbackReport.enabled) runCatching {
-                        DiagnosticDetail.error(error, player.currentPosition, player.playbackState, firstFrame, player.videoFormat, player.audioFormat, activeDecoderName, audioDecoderName)
-                    }.getOrElse { DiagnosticDetail.errorCode(error, firstFrame) } else DiagnosticDetail.errorCode(error, firstFrame)
-                    diagnostics.event(DiagnosticPhase.ERROR, detail.withAttempt(sourceFailover.queueIndex + 1, sourceFailover.attempts, sourceFailover.attemptLimit), memory = true)
-                    Log.w("PlayerVM", "Error de reproducción (${error.errorCodeName})", error)
+                    val detail = runCatching {
+                        DiagnosticDetail.error(error, player.currentPosition, player.playbackState, firstFrame, player.videoFormat, player.audioFormat, activeDecoderName, audioDecoderName, codecMode, codecMode.effectiveOn(android.os.Build.VERSION.SDK_INT), playbackReport.enabled)
+                    }.getOrElse { DiagnosticDetail.errorCode(error, firstFrame) }
+                    diagnostics.event(DiagnosticPhase.ERROR, detail.withAttempt(sourceFailover.queueIndex + 1, sourceFailover.attempts, sourceFailover.attemptLimit, queueSnapshot.size, diagnosticAttemptReason), memory = true)
+                    Log.w("PlayerVM", "Error de reproducción (${error.errorCodeName})")
                     saveProgress()
                     // El decodificador de audio del sistema ha fallado (Dolby sin licencia, DTS...): se reintenta en el
                     // mismo punto decodificando con FFmpeg, una vez por fuente.
@@ -1322,6 +1346,7 @@ class PlayerViewModel @Inject constructor(
                         url != null && isAudioFailure(error)
                     ) {
                         softwareAudioFallback = true
+                        diagnosticAttemptReason = "software_audio_fallback"
                         Log.i("PlayerVM", "Audio: el decodificador del sistema falló, se pasa a FFmpeg")
                         _notice.value = texts.get(StringsR.string.player_audio_software_fallback)
                         resumePositionMs = player.currentPosition
@@ -1345,7 +1370,7 @@ class PlayerViewModel @Inject constructor(
                         if (automatic && next != null) {
                             recovering = true
                             playbackReport.record(diagnosticSession, DiagnosticPhase.RECOVERY_START, attemptDetail(sourceFailover.queueIndex), memory = true)
-                            playbackReport.record(diagnosticSession, DiagnosticPhase.RECOVERY_NEXT, DiagnosticDetail.sourceAttempt(next + 1, sourceFailover.attempts + 1, sourceFailover.attemptLimit))
+                            playbackReport.record(diagnosticSession, DiagnosticPhase.RECOVERY_NEXT, DiagnosticDetail.sourceAttempt(next + 1, sourceFailover.attempts + 1, sourceFailover.attemptLimit, queueSnapshot.size, "decoder_failure"))
                             switchSource(player, SourceFailoverAction.SwitchSource(next, texts.get(StringsR.string.player_recovery_decode)), savePosition = firstFrame)
                         } else {
                             transitionPlayer(player) {

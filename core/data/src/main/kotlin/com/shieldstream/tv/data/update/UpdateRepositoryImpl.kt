@@ -63,6 +63,7 @@ class UpdateRepositoryImpl @Inject constructor(
     override val promptDismissed: StateFlow<Boolean> = _promptDismissed.asStateFlow()
     private var job: Job? = null
     private var sessionId: Int? = null
+    private var verifiedApk: File? = null
 
     init {
         UpdateInstallReceiver.onResult = ::installResult
@@ -71,6 +72,8 @@ class UpdateRepositoryImpl @Inject constructor(
     @Synchronized
     override fun check(manual: Boolean) {
         if (!manual || _state.value == UpdateState.Unsupported || job?.isCompleted == false || sessionId != null) return
+        verifiedApk?.delete()
+        verifiedApk = null
         _promptDismissed.value = false
         _state.value = UpdateState.Checking
         record(UpdateEvent.CHECK_STARTED)
@@ -112,10 +115,11 @@ class UpdateRepositoryImpl @Inject constructor(
                 dir.mkdirs()
                 dir.listFiles()?.filter { it.isFile }?.forEach { it.delete() }
                 requireUpdate(dir.isDirectory && dir.usableSpace >= update.sizeBytes * 2 + 16 * 1024 * 1024, UpdateProblem.INSUFFICIENT_SPACE)
-                apk = File.createTempFile("kasicine-", ".apk", dir)
+                val downloaded = File.createTempFile("kasicine-", ".apk", dir)
+                apk = downloaded
                 val ctx = currentCoroutineContext()
                 var lastShown = 0L
-                github.download(update, apk, { ctx.ensureActive() }) { bytes ->
+                github.download(update, downloaded, { ctx.ensureActive() }) { bytes ->
                     if (bytes == update.sizeBytes || bytes - lastShown >= 256 * 1024) {
                         lastShown = bytes
                         _state.value = UpdateState.Downloading(update, bytes)
@@ -123,19 +127,18 @@ class UpdateRepositoryImpl @Inject constructor(
                 }
                 record(UpdateEvent.DOWNLOAD_COMPLETED, update)
                 record(UpdateEvent.HASH_VERIFIED, update)
-                ApkVerification.verify(context, apk, update, version)
+                ApkVerification.verify(context, downloaded, update, version)
                 record(UpdateEvent.PACKAGE_VERIFIED, update)
                 ctx.ensureActive()
                 if (!hasPermission()) {
                     _state.value = UpdateState.NeedsPermission(update)
                     return@launch
                 }
-                try {
-                    install(apk, update) { ctx.ensureActive() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    throw UpdateException(UpdateProblem.INSTALL_FAILED)
+                synchronized(this@UpdateRepositoryImpl) {
+                    ctx.ensureActive()
+                    verifiedApk = apk
+                    apk = null // ownership passes to confirmation or cancellation
+                    _state.value = UpdateState.ReadyToInstall(update)
                 }
             } catch (e: Exception) {
                 if (e is CancellationException || !isActive) {
@@ -148,6 +151,34 @@ class UpdateRepositoryImpl @Inject constructor(
         }
     }
 
+    @Synchronized
+    override fun confirmInstall() {
+        val update = (_state.value as? UpdateState.ReadyToInstall)?.update ?: return
+        if (sessionId != null) return
+        val apk = verifiedApk ?: return
+        verifiedApk = null
+        if (!hasPermission()) {
+            apk.delete()
+            _state.value = UpdateState.NeedsPermission(update)
+            return
+        }
+        _state.value = UpdateState.Installing(update)
+        job = scope.launch {
+            try {
+                val ctx = currentCoroutineContext()
+                ApkVerification.verify(context, apk, update, version)
+                install(apk, update) { ctx.ensureActive() }
+            } catch (e: Exception) {
+                if (e is CancellationException || !isActive) {
+                    _state.value = UpdateState.Cancelled(update)
+                } else fail(UpdateException((e as? UpdateException)?.problem ?: UpdateProblem.INSTALL_FAILED), update)
+            } finally {
+                apk.delete()
+            }
+        }
+        job?.invokeOnCompletion { apk.delete() }
+    }
+
     override fun resumeAfterPermission() {
         if (_state.value is UpdateState.NeedsPermission && hasPermission()) downloadAndInstall()
     }
@@ -157,9 +188,13 @@ class UpdateRepositoryImpl @Inject constructor(
         if (sessionId != null) return // Android owns the committed session and its confirmation.
         job?.cancel()
         client.dispatcher.cancelAll()
+        verifiedApk?.delete()
+        verifiedApk = null
         when (val state = _state.value) {
             is UpdateState.Downloading -> _state.value = UpdateState.Cancelled(state.update)
             is UpdateState.NeedsPermission -> _state.value = UpdateState.Cancelled(state.update)
+            is UpdateState.ReadyToInstall -> _state.value = UpdateState.Cancelled(state.update)
+            is UpdateState.Installing -> _state.value = UpdateState.Cancelled(state.update)
             UpdateState.Checking -> _state.value = UpdateState.Cancelled(null)
             else -> Unit
         }

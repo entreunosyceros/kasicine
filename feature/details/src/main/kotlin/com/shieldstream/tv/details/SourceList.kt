@@ -227,7 +227,7 @@ private fun SourceCard(
                 modifier = Modifier.width(QualityWidth).wrapContentHeight(unbounded = true),
             )
             Text(
-                source.languages.takeIf { it.isNotEmpty() }?.let { compactLanguages(it, max = 6, spanishFirst = spanishFirst) }
+                source.languageEvidence.labels.takeIf { it.isNotEmpty() }?.let { compactLanguages(it, max = 6, spanishFirst = spanishFirst) }
                     ?: localizedStringResource(StringsR.string.details_source_no_language),
                 color = ink,
                 fontSize = 19.sp,
@@ -342,7 +342,7 @@ private fun StreamSource.mediaTraits(): List<String> = listOfNotNull(
 private fun sourceTraits(source: StreamSource, blocked: Boolean, spanishFirst: Boolean): String {
     val blockedText = localizedStringResource(StringsR.string.details_blocked_by_real_debrid)
     val unknown = localizedStringResource(StringsR.string.details_source_no_details)
-    val languages = source.languages.takeIf { it.isNotEmpty() }?.let { compactLanguages(it, spanishFirst = spanishFirst) }
+    val languages = source.languageEvidence.labels.takeIf { it.isNotEmpty() }?.let { compactLanguages(it, spanishFirst = spanishFirst) }
     return (listOfNotNull(blockedText.takeIf { blocked }, languages) + source.mediaTraits()).joinToString(" · ").ifEmpty { unknown }
 }
 

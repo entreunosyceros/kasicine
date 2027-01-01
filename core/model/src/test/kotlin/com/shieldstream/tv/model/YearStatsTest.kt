@@ -61,11 +61,24 @@ class YearStatsTest {
     }
 
     @Test
-    fun `the recap shows up in december and january`() {
+    fun `the recap uses the current calendar year in every month`() {
         fun day(month: Int, year: Int) = Calendar.getInstance(zone).apply { timeInMillis = at(month, 15, 12, year = year) }
         assertEquals(2026, YearReview.yearFor(day(12, 2026)))
-        assertEquals(2026, YearReview.yearFor(day(1, 2027)))
-        assertNull(YearReview.yearFor(day(2, 2027)))
+        assertEquals(2027, YearReview.yearFor(day(1, 2027)))
+        assertEquals(2027, YearReview.yearFor(day(2, 2027)))
+    }
+
+    @Test
+    fun `the same instant can belong to different years by time zone`() {
+        val instant = at(1, 1, 0, 30, year = 2027)
+        val madrid = Calendar.getInstance(zone).apply { timeInMillis = instant }
+        val newYork = Calendar.getInstance(TimeZone.getTimeZone("America/New_York")).apply { timeInMillis = instant }
+        assertEquals(2027, YearReview.yearFor(madrid))
+        assertEquals(2026, YearReview.yearFor(newYork))
+        madrid.set(2028, Calendar.DECEMBER, 31, 23, 59)
+        assertEquals(2028, YearReview.yearFor(madrid))
+        madrid.add(Calendar.MINUTE, 1)
+        assertEquals(2029, YearReview.yearFor(madrid))
     }
 
     @Test

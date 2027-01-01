@@ -19,6 +19,7 @@ data class AppUpdate(
     val apkUrl: String,
     val sizeBytes: Long,
     val sha256: String,
+    val releaseTag: String = "v$version",
 )
 
 enum class UpdateProblem {
@@ -47,6 +48,7 @@ sealed interface UpdateState {
     }
     data class Cancelled(val update: AppUpdate?) : UpdateState
     data class NeedsPermission(val update: AppUpdate) : UpdateState
+    data class ReadyToInstall(val update: AppUpdate) : UpdateState
     data class Installing(val update: AppUpdate) : UpdateState
     data class Failed(val problem: UpdateProblem, val update: AppUpdate?) : UpdateState
 }
@@ -56,6 +58,7 @@ interface UpdateRepository {
     val promptDismissed: StateFlow<Boolean>
     fun check(manual: Boolean)
     fun downloadAndInstall()
+    fun confirmInstall()
     fun resumeAfterPermission()
     fun cancel()
     fun dismissPrompt()

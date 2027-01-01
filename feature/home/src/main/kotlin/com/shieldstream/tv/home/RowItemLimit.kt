@@ -8,6 +8,7 @@ internal fun CatalogRow.withItemLimit(maxItems: Int): CatalogRow {
     val visibleKeys = limitedItems.mapTo(mutableSetOf()) { it.key }
     return copy(
         items = limitedItems,
+        fullItems = if (style == com.shieldstream.tv.model.RowStyle.POSTER || style == com.shieldstream.tv.model.RowStyle.MY_LIST) fullItems ?: items else null,
         progress = progress.filterKeys { it in visibleKeys },
         newEpisodes = newEpisodes.filterKeys { it in visibleKeys },
         newEpisodeCounts = newEpisodeCounts.filterKeys { it in visibleKeys },

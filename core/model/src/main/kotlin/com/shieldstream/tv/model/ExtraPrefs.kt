@@ -18,6 +18,7 @@ data class ExtraPrefs(
     val pauseInfo: Boolean = true,
     /** Cómo se llama esta tele para las otras de casa; null = el nombre del aparato. */
     val tvName: String? = null,
+    val showYearReview: Boolean = true,
 ) {
     fun normalized() = copy(
         resumeRewindSeconds = resumeRewindSeconds.coerceIn(0, 30),

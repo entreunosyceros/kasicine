@@ -372,6 +372,7 @@ private fun settingsSections(
         },
         section(appearanceTitle) {
             row("skin") { SkinSetting() }
+            row("year_review") { ShowYearReviewSetting() }
             row("language") {
                 LanguageSetting(current = state.language, onApply = { viewModel.setLanguage(it) { restartApp(context) } })
             }

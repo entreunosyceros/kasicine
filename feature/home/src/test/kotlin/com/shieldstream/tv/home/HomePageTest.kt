@@ -86,6 +86,50 @@ class HomePageTest {
     }
 
     @Test
+    fun `discovery cards navigate vertically and horizontally with D-pad`() {
+        val selected = mutableStateOf(0)
+        val actions = mutableListOf<Int>()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent { DiscoveryMenu(false, selected.value, { selected.value = it }, DiscoveryState.Idle, { actions += it }) }
+        settle()
+        assertFocused(catalogText("Sorpréndeme", "Surprise me"))
+        press(Key.DirectionDown)
+        assertFocused(catalogText("Película aleatoria", "Random movie"))
+        press(Key.DirectionRight)
+        assertFocused(catalogText("Serie aleatoria", "Random series"))
+        press(Key.DirectionCenter)
+        assertEquals(listOf(2), actions)
+        press(Key.DirectionDown)
+        assertFocused(catalogText("Ideas según tus preferencias", "Ideas for your preferences"))
+        press(Key.DirectionCenter)
+        assertEquals(listOf(2, 3), actions)
+    }
+
+    @Test
+    fun `D-pad reaches View all and back restores its focus`() {
+        val catalog = io.mockk.mockk<com.shieldstream.tv.domain.CatalogRepository>()
+        io.mockk.every { catalog.pageableRows(any(), any()) } returns emptyMap()
+        io.mockk.coEvery { catalog.titleFacts(any()) } returns TitleFacts(duration = "1 h")
+        val settings = io.mockk.mockk<com.shieldstream.tv.domain.SettingsRepository>()
+        val profiles = io.mockk.mockk<com.shieldstream.tv.domain.ProfileRepository>()
+        io.mockk.every { profiles.active } returns kotlinx.coroutines.flow.MutableStateFlow(com.shieldstream.tv.model.Profile("fixture", "Test", 0))
+        val grid = SectionGridViewModel(catalog, settings, profiles)
+        val full = row("r0", 12)
+        show(mutableStateOf(listOf(full.copy(items = full.items.take(4), fullItems = full.items))), grid = grid)
+        press(Key.DirectionDown)
+        assertFocused("R0 0")
+        press(Key.DirectionUp)
+        assertFocused(catalogText("Ver todo ›", "View all ›"))
+        press(Key.DirectionCenter)
+        assertFocused("R0 0")
+        press(Key.DirectionRight)
+        assertFocused("R0 1")
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        settle()
+        assertFocused(catalogText("Ver todo ›", "View all ›"))
+    }
+
+    @Test
     fun `hero buttons play or open and up from the hero reaches the menu`() {
         show(rows = listOf(row("r0", 10)))
 
@@ -274,13 +318,14 @@ class HomePageTest {
 
     private fun show(rows: List<CatalogRow>) = show(mutableStateOf(rows))
 
-    private fun show(rows: State<List<CatalogRow>>, visible: State<Boolean> = mutableStateOf(true)) {
+    private fun show(rows: State<List<CatalogRow>>, visible: State<Boolean> = mutableStateOf(true), grid: SectionGridViewModel? = null) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             val holder = rememberSaveableStateHolder()
             if (!visible.value) return@setContent
             holder.SaveableStateProvider("home") { HomePage(
                 rows = rows.value,
+                gridViewModel = grid,
                 onItemClick = { opened += it.title },
                 onBack = {},
                 loadFacts = { TitleFacts(duration = "1 h") },
@@ -294,7 +339,6 @@ class HomePageTest {
                     onWhatToWatch = {},
                     year = null,
                     onYear = {},
-                    onPlaySomething = {},
                     topBar = {},
                     focusTopBar = { topBarFocusRequests++ },
                     preferTopBarFocus = false,

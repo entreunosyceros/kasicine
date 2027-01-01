@@ -118,11 +118,7 @@ data class YearReview(
     val posters: List<String> = emptyList(),
 ) {
     companion object {
-        /** De qué año toca enseñar el resumen: en diciembre, el que acaba; en enero, el que acabó; si no, ninguno. */
-        fun yearFor(now: Calendar): Int? = when (now.get(Calendar.MONTH)) {
-            Calendar.DECEMBER -> now.get(Calendar.YEAR)
-            Calendar.JANUARY -> now.get(Calendar.YEAR) - 1
-            else -> null
-        }
+        /** Año natural en la zona horaria del dispositivo. */
+        fun yearFor(now: Calendar): Int = now.get(Calendar.YEAR)
     }
 }

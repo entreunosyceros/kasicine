@@ -32,8 +32,8 @@ android {
         applicationId = "com.entreunosyceros.kasicine"
         minSdk = 21
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.1.6"
+        versionCode = 10
+        versionName = "0.1.9"
         manifestPlaceholders["appLabel"] = "@string/app_name"
 
         buildConfigField("String", "RD_TOKEN", "\"$rdToken\"")

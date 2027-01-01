@@ -38,6 +38,7 @@ class PhoneConfigControllerTest {
                 ApiService.ALLDEBRID to "alldebrid-complete-secret",
             ),
         )
+        every { settings.currentExtras } returns com.shieldstream.tv.model.ExtraPrefs()
         every { settings.language } returns AppLanguage.EN
         every { settings.debridService } returns MutableStateFlow(DebridService.ALLDEBRID)
         every { settings.sourceProviders } returns MutableStateFlow(SourceProvider.entries.toSet())
@@ -78,6 +79,22 @@ class PhoneConfigControllerTest {
         assertTrue(controller.update(update(keys = listOf(PhoneKeyUpdateDto(ApiService.TRAKT.name, remove = true)))) is PhoneConfigUpdateResult.Success)
         coVerify(exactly = 1) { apiKeys.set(ApiService.TRAKT, "fixture-id") }
         coVerify(exactly = 1) { apiKeys.set(ApiService.TRAKT, null) }
+    }
+
+    @Test
+    fun `remote annual review preference persists and old clients leave it alone`() = runTest {
+        var extras = com.shieldstream.tv.model.ExtraPrefs()
+        every { settings.currentExtras } answers { extras }
+        coEvery { settings.updateExtras(any()) } coAnswers {
+            extras = firstArg<(com.shieldstream.tv.model.ExtraPrefs) -> com.shieldstream.tv.model.ExtraPrefs>()(extras)
+        }
+        assertTrue(controller.snapshot().preferences.showYearReview)
+        assertTrue(controller.update(update().copy(showYearReview = false)) is PhoneConfigUpdateResult.Success)
+        assertFalse(controller.snapshot().preferences.showYearReview)
+        assertTrue(controller.update(update()) is PhoneConfigUpdateResult.Success)
+        assertFalse(controller.snapshot().preferences.showYearReview)
+        assertTrue(controller.update(update().copy(showYearReview = true)) is PhoneConfigUpdateResult.Success)
+        assertTrue(controller.snapshot().preferences.showYearReview)
     }
 
     @Test

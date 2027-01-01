@@ -8,6 +8,7 @@ import com.shieldstream.tv.model.CatalogItem
 import com.shieldstream.tv.model.HdrType
 import com.shieldstream.tv.model.Quality
 import com.shieldstream.tv.model.StreamSource
+import com.shieldstream.tv.model.SpanishAudio
 import com.shieldstream.tv.model.VideoCodec
 import com.shieldstream.tv.network.dto.TorrentioStreamDto
 
@@ -26,6 +27,8 @@ internal fun TorrentioStreamDto.toStreamSource(item: CatalogItem): StreamSource?
     // Addons con formato propio (AIOStreams): la primera línea puede ser solo "🎞 HEVC"; vale más el archivo.
     val releaseName = if (fileName != null && firstLine.count { it.isLetterOrDigit() } < 10) fileName else firstLine
     val magnet = "magnet:?xt=urn:btih:${hash.lowercase()}&dn=${Uri.encode(fileName ?: releaseName)}"
+    val languageText = "$name\n$text\n${description.orEmpty()}\n${fileName.orEmpty()}"
+    val languages = parseLanguages(languageText)
     return StreamSource(
         id = "$hash:${fileIdx ?: 0}",
         title = releaseName,
@@ -38,7 +41,8 @@ internal fun TorrentioStreamDto.toStreamSource(item: CatalogItem): StreamSource?
         seeders = availability ?: parseSeeders(text),
         isCached = false,
         fileName = fileName,
-        languages = parseLanguages("$name\n$text"),
+        languages = languages,
+        providerLanguageEvidence = SpanishAudio.classify(languageText, languages),
         videoCodec = if (isAv1) VideoCodec.AV1 else null,
         audioCodecs = AudioCodec.parse("$name $text ${fileName.orEmpty()}"),
         softwareDecode = isAv1,
@@ -57,27 +61,18 @@ internal fun TorrentioStreamDto.toDebridSource(item: CatalogItem, debrid: Debrid
 }
 
 private fun parseLanguages(text: String): List<String> {
-    val codePoints = ArrayList<Int>()
+    val result = mutableListOf<String>()
     var i = 0
     while (i < text.length) {
-        val cp = text.codePointAt(i)
-        codePoints.add(cp)
-        i += Character.charCount(cp)
+        val a = text.codePointAt(i)
+        i += Character.charCount(a)
+        if (a !in 0x1F1E6..0x1F1FF || i >= text.length) continue
+        val b = text.codePointAt(i)
+        if (b !in 0x1F1E6..0x1F1FF) continue
+        i += Character.charCount(b)
+        val country = "${'A' + (a - 0x1F1E6)}${'A' + (b - 0x1F1E6)}"
+        result += FLAG_TO_LANGUAGE[country] ?: country
     }
-    val result = mutableListOf<String>()
-    var j = 0
-    while (j < codePoints.size - 1) {
-        val a = codePoints[j]
-        val b = codePoints[j + 1]
-        if (a in 0x1F1E6..0x1F1FF && b in 0x1F1E6..0x1F1FF) {
-            val country = "${'A' + (a - 0x1F1E6)}${'A' + (b - 0x1F1E6)}"
-            result += FLAG_TO_LANGUAGE[country] ?: country
-            j += 2
-        } else {
-            j++
-        }
-    }
-    if (result.isEmpty() && text.contains("multi", ignoreCase = true)) result += "MULTI"
     return result.distinct()
 }
 

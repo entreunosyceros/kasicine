@@ -159,6 +159,28 @@ class DetailsViewModelTest {
     }
 
     @Test
+    fun `play waits for pending providers when only one ready candidate exists and preserves direct alternatives`() = runTest {
+        val item = CatalogItem("movie-fixture", null, MediaType.MOVIE, "Fixture", "", null, null, null, null)
+        val first = source(Episode(1, 1, "", "", null, null)).copy(id = "first", infoHash = "first")
+        val alternative = first.copy(id = "second", infoHash = "second", isCached = false, directUrl = "https://example.test/second", resolveUrl = "https://example.test/resolver")
+        val results = MutableStateFlow(StreamResults(listOf(first), pending = setOf("provider")))
+        val catalog = mockk<CatalogRepository>()
+        coEvery { catalog.getDetails(item) } returns CatalogDetails(item = item)
+        every { catalog.getStreams(item, null) } returns results
+        val holder = SelectedContentHolder().apply { selectItem(item) }
+        val vm = viewModel(catalog, holder)
+        testScheduler.advanceUntilIdle()
+        vm.ensureSources()
+        testScheduler.advanceUntilIdle()
+        vm.play()
+        testScheduler.advanceUntilIdle()
+        assertNull(holder.playback.value)
+        results.value = StreamResults(listOf(first, alternative))
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("first", "second"), holder.playback.value?.sources?.map { it.id })
+    }
+
+    @Test
     fun `continue autoplay reuses the saved movie source and keeps failover alternatives`() = runTest {
         val item = CatalogItem(
             id = "42",

@@ -102,11 +102,11 @@ class PrioritizeSourcesUseCaseTest {
         ).map { it.id }
 
         // Castellano en caché (a igual calidad, 3 antes que 2), castellano sin caché y luego el resto por calidad.
-        assertEquals(listOf("cast", "spa", "cast-uncached", "en4k", "lat", "vose"), result)
+        assertEquals(listOf("cast", "cast-uncached", "spa", "vose", "lat", "en4k"), result)
     }
 
     @Test
-    fun `only a few uncached castellano sources go before cached ones`() {
+    fun `spanish group precedes cached other languages`() {
         val uncached = (1..5).map { source(id = "u$it", title = "Serie S01E0$it Castellano", isCached = false) }
         val cachedEnglish = source(id = "en", title = "Serie.S01E01.1080p.WEB-DL")
 
@@ -116,7 +116,7 @@ class PrioritizeSourcesUseCaseTest {
             preferSpanish = true,
         ).map { it.id }
 
-        assertEquals(3, result.indexOf("en"))
+        assertEquals(5, result.indexOf("en"))
     }
 
     @Test
@@ -130,13 +130,27 @@ class PrioritizeSourcesUseCaseTest {
     }
 
     @Test
-    fun `inside castellano quality wins over detector certainty`() {
+    fun `explicit castellano precedes generic spanish before quality`() {
         val sure720 = source(id = "sure720", title = "Movie 2024 720p [Castellano]", quality = Quality.HD_720)
         val likely4k = source(id = "likely4k", title = "Movie.2024.2160p.Spanish", quality = Quality.UHD_2160)
 
         val result = prioritize(listOf(sure720, likely4k), supportedHdr = setOf(HdrType.SDR), preferSpanish = true)
 
-        assertEquals(listOf("likely4k", "sure720"), result.map { it.id })
+        assertEquals(listOf("sure720", "likely4k"), result.map { it.id })
+    }
+
+    @Test
+    fun `known language groups dominate quality and provider order only with Spanish-first`() {
+        val english = source(id = "en", title = "Movie.2160p.ENG", quality = Quality.UHD_2160)
+        val latin = source(id = "lat", title = "Movie.2160p.LATINO", quality = Quality.UHD_2160)
+        val spanish = source(id = "es", title = "Movie.1080p.SPANISH")
+        val cast = source(id = "cast", title = "Movie.1080p.ES-ES")
+        val cast4k = source(id = "cast4k", title = "Movie.2160p.ES-ES", quality = Quality.UHD_2160)
+        val vose = source(id = "vose", title = "Movie.1080p.VOSE")
+        val unknown = source(id = "unknown", title = "Movie.2160p.MULTI", quality = Quality.UHD_2160)
+        val sorted = prioritize(listOf(english, unknown, latin, vose, spanish, cast, cast4k), setOf(HdrType.SDR), preferSpanish = true)
+        assertEquals(listOf("cast4k", "cast", "es", "vose", "lat", "en", "unknown"), sorted.map { it.id })
+        assertEquals("en", prioritize(listOf(english, cast), setOf(HdrType.SDR)).first().id)
     }
 
     @Test

@@ -96,6 +96,7 @@ class MainActivity : ComponentActivity() {
                         watchNextRequest = watchNextRequest,
                         resumeIntro = resumeIntro,
                         screensaverMinutes = extras.screensaverMinutes,
+                        showYearReview = extras.showYearReview,
                         remote = remote,
                         onResumeIntroDone = { done -> if (resumeIntro.value == done) resumeIntro.value = null },
                         onWatchNextHandled = { handled ->

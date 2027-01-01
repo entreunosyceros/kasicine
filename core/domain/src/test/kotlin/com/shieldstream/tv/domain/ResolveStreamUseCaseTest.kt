@@ -151,6 +151,16 @@ class ResolveStreamUseCaseTest {
     }
 
     @Test
+    fun `missing explicit movie file does not use a different file or its link`() = runTest {
+        val fixture = Fixture()
+        fixture.selectedDebrid.value = DebridService.ALLDEBRID
+        fixture.allDebridTorrents.currentInfo = info(RdTorrentInfo.STATUS_DOWNLOADED,
+            files = listOf(file(id = 1, name = "different.mkv", selected = true)), links = listOf("different"))
+        val states = fixture.useCase(source().copy(fileName = "missing.mkv")).toList()
+        assertTrue((states.last() as ResolveState.Failed).candidateInvalid)
+    }
+
+    @Test
     fun `uncached AllDebrid magnet is deleted after the cache timeout`() = runTest {
         val fixture = Fixture()
         fixture.selectedDebrid.value = DebridService.ALLDEBRID

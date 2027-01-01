@@ -16,6 +16,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ import com.shieldstream.tv.domain.AppUpdate
 import com.shieldstream.tv.domain.UpdateProblem
 import com.shieldstream.tv.domain.UpdateState
 import com.shieldstream.tv.settings.OpenSetting
+import com.shieldstream.tv.settings.LocalRowSlot
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import com.shieldstream.tv.ui.component.TvButton
@@ -47,8 +49,22 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
     val visible = prompt as? UpdatePromptUiState.Visible ?: return
     val context = LocalContext.current
     var permissionUnavailable by remember { mutableStateOf(false) }
-    val state = visible.state
-    Dialog(onDismissRequest = viewModel::later, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    UpdateDialog(visible.state, viewModel::later, viewModel::update, viewModel::confirmInstall, viewModel::cancel, viewModel::checkNow,
+        { permissionUnavailable = !viewModel.openInstallPermission(context) }, permissionUnavailable)
+}
+
+@Composable
+internal fun UpdateDialog(
+    state: UpdateState,
+    onLater: () -> Unit,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onPermission: () -> Unit,
+    permissionUnavailable: Boolean = false,
+) {
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.widthIn(max = 680.dp).fillMaxHeight(0.9f)
             .background(AppColors.Dialog, AppShapes.Card).border(1.dp, AppColors.Outline, AppShapes.Card).padding(28.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -63,20 +79,23 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                 is UpdateState.Available -> state.update
                 is UpdateState.Downloading -> state.update
                 is UpdateState.NeedsPermission -> state.update
+                is UpdateState.ReadyToInstall -> state.update
                 is UpdateState.Installing -> state.update
                 is UpdateState.Failed -> state.update
                 is UpdateState.Cancelled -> state.update
                 else -> null
             }
-            var notesFocused by remember { mutableStateOf(false) }
             val scroll = rememberScrollState()
-            val detailModifier = Modifier.weight(1f).fillMaxWidth()
-            val contentModifier = if (state is UpdateState.Available && state.update.notes.isNotBlank()) {
-                detailModifier.border(1.dp, if (notesFocused) AppColors.Accent else Color.Transparent, AppShapes.Card)
-                    .onFocusChanged { notesFocused = it.isFocused }.focusable().verticalScroll(scroll).padding(8.dp)
-            } else detailModifier.verticalScroll(scroll)
-            Column(contentModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stateTitle(state), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            val headerFocus = remember { FocusRequester() }
+            LaunchedEffect(state is UpdateState.Available) {
+                if (state is UpdateState.Available) {
+                    scroll.scrollTo(0)
+                    headerFocus.requestFocusWithRetry()
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stateTitle(state), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    modifier = if (state is UpdateState.Available) Modifier.fillMaxWidth().focusRequester(headerFocus).testTag("update-header").readable() else Modifier)
                 if (state is UpdateState.Available) {
                     Text(localizedStringResource(StringsR.string.update_current_version, state.current), color = Color.White)
                 }
@@ -93,17 +112,19 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
                         Text(localizedStringResource(StringsR.string.settings_android_asks_to_allow_bambi_to_install), color = Color.White)
                         if (permissionUnavailable) Text(localizedStringResource(StringsR.string.update_permission_unavailable), color = AppColors.AccentText)
                     }
+                    is UpdateState.ReadyToInstall -> Text(localizedStringResource(StringsR.string.update_before_install), color = Color.White)
                     is UpdateState.Installing -> Text(localizedStringResource(StringsR.string.settings_press_install_in_android_s_window), color = Color.White)
                     else -> Unit
                 }
             }
             Spacer(Modifier.height(16.dp))
             when (state) {
-                is UpdateState.Available -> Buttons(localizedStringResource(StringsR.string.update_download_install), viewModel::update, localizedStringResource(StringsR.string.settings_not_now), viewModel::later)
-                UpdateState.Checking, is UpdateState.Downloading -> Buttons(localizedStringResource(StringsR.string.settings_cancel), viewModel::cancel)
-                is UpdateState.NeedsPermission -> Buttons(localizedStringResource(StringsR.string.settings_open_settings), { permissionUnavailable = !viewModel.openInstallPermission(context) }, localizedStringResource(StringsR.string.settings_cancel), viewModel::cancel)
-                is UpdateState.Failed, is UpdateState.Cancelled -> Buttons(localizedStringResource(StringsR.string.settings_retry), viewModel::checkNow, localizedStringResource(StringsR.string.settings_close), viewModel::later)
-                else -> Buttons(localizedStringResource(StringsR.string.settings_close), viewModel::later)
+                is UpdateState.Available -> Buttons(localizedStringResource(StringsR.string.update_download_install), onDownload, localizedStringResource(StringsR.string.settings_not_now), onLater, initialFocus = false)
+                is UpdateState.ReadyToInstall -> Buttons(localizedStringResource(StringsR.string.update_confirm_install), onInstall, localizedStringResource(StringsR.string.settings_cancel), onCancel)
+                UpdateState.Checking, is UpdateState.Downloading -> Buttons(localizedStringResource(StringsR.string.settings_cancel), onCancel)
+                is UpdateState.NeedsPermission -> Buttons(localizedStringResource(StringsR.string.settings_open_settings), onPermission, localizedStringResource(StringsR.string.settings_cancel), onCancel)
+                is UpdateState.Failed, is UpdateState.Cancelled -> Buttons(localizedStringResource(StringsR.string.settings_retry), onRetry, localizedStringResource(StringsR.string.settings_close), onLater)
+                else -> Buttons(localizedStringResource(StringsR.string.settings_close), onLater)
             }
         }
     }
@@ -113,14 +134,36 @@ fun UpdatePrompt(viewModel: UpdateViewModel = hiltViewModel()) {
 private fun Notes(update: AppUpdate) {
     if (update.notes.isNotBlank()) {
         Text(localizedStringResource(StringsR.string.settings_what_s_new), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(update.notes, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp)
+        remember(update.notes) { noteBlocks(update.notes) }.forEach { block ->
+            Text(block, color = Color.White.copy(alpha = 0.8f), fontSize = 16.sp, modifier = Modifier.fillMaxWidth().readable())
+        }
+    }
+}
+
+internal fun noteBlocks(notes: String): List<String> = buildList {
+    for (line in notes.lines()) {
+        var start = 0
+        while (line.length - start > 200) {
+            val space = line.lastIndexOf(' ', start + 200).takeIf { it > start } ?: (start + 200)
+            add(line.substring(start, space))
+            start = space
+            if (line.getOrNull(start) == ' ') start++
+        }
+        add(line.substring(start))
     }
 }
 
 @Composable
-private fun Buttons(primary: String, onPrimary: () -> Unit, secondary: String? = null, onSecondary: () -> Unit = {}) {
+private fun Modifier.readable(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    return border(1.dp, if (focused) AppColors.FocusOutline else Color.Transparent, AppShapes.Small)
+        .onFocusChanged { focused = it.isFocused }.focusable().padding(4.dp)
+}
+
+@Composable
+private fun Buttons(primary: String, onPrimary: () -> Unit, secondary: String? = null, onSecondary: () -> Unit = {}, initialFocus: Boolean = true) {
     val requester = remember { FocusRequester() }
-    LaunchedEffect(primary) { requester.requestFocusWithRetry() }
+    LaunchedEffect(primary, initialFocus) { if (initialFocus) requester.requestFocusWithRetry() }
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         TvButton(text = primary, onClick = onPrimary, modifier = Modifier.focusRequester(requester))
         if (secondary != null) TvButton(text = secondary, onClick = onSecondary)
@@ -147,6 +190,7 @@ private fun stateTitle(state: UpdateState): String = when (state) {
     is UpdateState.Downloading -> localizedStringResource(StringsR.string.update_downloading_version, state.update.version)
     is UpdateState.Cancelled -> localizedStringResource(StringsR.string.update_cancelled)
     is UpdateState.NeedsPermission -> localizedStringResource(StringsR.string.settings_install_permission_needed)
+    is UpdateState.ReadyToInstall -> localizedStringResource(StringsR.string.settings_ready_to_install)
     is UpdateState.Installing -> localizedStringResource(StringsR.string.settings_ready_to_install)
     is UpdateState.Failed -> localizedStringResource(problemResource(state.problem))
 }
@@ -174,6 +218,16 @@ private fun problemResource(problem: UpdateProblem): Int = when (problem) {
 @Composable
 internal fun UpdateSetting(viewModel: UpdateViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val prompt by viewModel.prompt.collectAsStateWithLifecycle()
+    val rowRequester = LocalRowSlot.current?.requester
+    var wasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(prompt) {
+        if (prompt is UpdatePromptUiState.Visible) wasVisible = true
+        else if (wasVisible) {
+            wasVisible = false
+            rowRequester?.requestFocusWithRetry()
+        }
+    }
     OpenSetting(
         title = localizedStringResource(StringsR.string.settings_check_for_updates),
         help = if (state == UpdateState.Idle) localizedStringResource(StringsR.string.update_manual_help) else stateTitle(state),

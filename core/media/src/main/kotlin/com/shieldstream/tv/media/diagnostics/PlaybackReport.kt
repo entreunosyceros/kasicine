@@ -67,7 +67,7 @@ class PlaybackReport @Inject constructor(
     }
 
     fun record(session: DiagnosticSession, phase: DiagnosticPhase, detail: DiagnosticDetail = DiagnosticDetail.Empty, memory: Boolean = false) {
-        val essential = phase == DiagnosticPhase.ERROR || phase == DiagnosticPhase.RESOLUTION_ERROR
+        val essential = phase in setOf(DiagnosticPhase.ERROR, DiagnosticPhase.RESOLUTION_ERROR, DiagnosticPhase.RESOLVE, DiagnosticPhase.RESOLVED, DiagnosticPhase.RECOVERY_START, DiagnosticPhase.RECOVERY_NEXT, DiagnosticPhase.RECOVERY_SUCCESS, DiagnosticPhase.RECOVERY_EXHAUSTED, DiagnosticPhase.RECOVERY_CANCEL)
         if (!enabled && !essential) return
         val detailed = enabled
         val timestamp = System.currentTimeMillis()

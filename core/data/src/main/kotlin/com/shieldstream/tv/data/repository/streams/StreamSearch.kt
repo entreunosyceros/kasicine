@@ -77,9 +77,19 @@ internal class StreamSearch(
                     val section = if (ownSection) it.provider else texts.get(p.sectionResource)
                     it.copy(id = "${p.name}:${it.id}", provider = section)
                 }
-            }.distinctBy { it.provider + ":" + if (it.resolveUrl == null) it.infoHash.lowercase() else it.id }
+            }
+            val unique = LinkedHashMap<String, StreamSource>()
+            for (source in sources) {
+                val identity = source.provider + ":" + if (source.resolveUrl == null) source.infoHash.lowercase() else source.id
+                val existing = unique[identity]
+                unique[identity] = if (existing == null) source else {
+                    val merged = existing.languageEvidence.merge(source.languageEvidence)
+                    if (merged == existing.languageEvidence) existing else existing.copy(providerLanguageEvidence = merged)
+                }
+            }
+            val deduplicated = unique.values.toList()
             val sections = providers.groupBy { texts.get(it.sectionResource) }
-            val withSources = sources.map { it.provider }.toSet()
+            val withSources = deduplicated.map { it.provider }.toSet()
             val pending = sections.filter { (_, ps) -> ps.any { it !in done } }.keys
             val unavailable = sections.mapNotNull { (section, ps) ->
                 when {
@@ -90,7 +100,7 @@ internal class StreamSearch(
                     else -> section to texts.get(StringsR.string.data_no_sources_for_this)
                 }
             }.toMap()
-            return StreamResults(sources, unavailable, pending)
+            return StreamResults(deduplicated, unavailable, pending)
         }
         send(snapshot())
         coroutineScope {

@@ -131,7 +131,7 @@ class LocalNearbyTvs @Inject constructor(
             .onFailure { Log.w(TAG, "No se pudo abrir: ${it.message}") }.getOrNull() ?: return
         server = started
         val info = NsdServiceInfo().apply {
-            serviceName = "Bambi-${randomId(6)}"
+            serviceName = "KasiCine-${randomId(6)}"
             serviceType = SERVICE_TYPE
             port = started.listeningPort
             // Los Android nuevos dan la dirección IPv6, y aquí solo se atiende por IPv4.
@@ -273,7 +273,7 @@ class LocalNearbyTvs @Inject constructor(
         val tv = when (val hello = peer.hello(homeKeys())) {
             is NearbyPeer.Hello.Known ->
                 NearbyTv(id, hello.name, NearbyTv.State.entries.firstOrNull { it.name == hello.state } ?: NearbyTv.State.WATCHING)
-            NearbyPeer.Hello.Stranger -> NearbyTv(id, "Bambi", NearbyTv.State.OTHER_ACCOUNT)
+            NearbyPeer.Hello.Stranger -> NearbyTv(id, "KasiCine", NearbyTv.State.OTHER_ACCOUNT)
             NearbyPeer.Hello.Gone -> null
         }
         _tvs.update { list ->

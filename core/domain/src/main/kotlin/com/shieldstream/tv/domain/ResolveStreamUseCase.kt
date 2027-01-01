@@ -58,7 +58,7 @@ class ResolveStreamUseCase(
     }
 
     private suspend fun backupFor(source: StreamSource, failure: ResolveState.Failed): DebridService? {
-        if (source.directUrl != null || !INFO_HASH.matches(source.infoHash)) return null
+        if (failure.terminal || source.directUrl != null || !INFO_HASH.matches(source.infoHash)) return null
         val backup = backupDebrid.first()?.takeIf { it != selectedDebrid.first() } ?: return null
         // Que el principal no la tenga en caché es lo normal: solo se prueba la reserva si se sabe que ella sí.
         if (failure.notCached) {
@@ -80,7 +80,7 @@ class ResolveStreamUseCase(
             val result = torrentio.resolve(url, service)
             when (val link = result) {
                 is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
-                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
+                is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached, terminal = link.terminal))
             }
             return@flow
         }
@@ -98,7 +98,7 @@ class ResolveStreamUseCase(
                 emit(ResolveState.Progress(texts.requestingLink(service.title)))
                 when (val link = torrentio.resolve(url, service.title)) {
                     is DebridLink.Ready -> emit(ResolveState.Ready(link.url))
-                    is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached))
+                    is DebridLink.Problem -> emit(ResolveState.Failed(link.message, notCached = link.notCached, terminal = link.terminal))
                 }
                 return@flow
             }
@@ -128,7 +128,7 @@ class ResolveStreamUseCase(
 
                 if (converted.status == RdTorrentInfo.STATUS_WAITING_SELECTION) {
                     val target = pickFile(converted.files, source)
-                        ?: error(texts.noVideoFiles())
+                        ?: throw InvalidCandidateException(texts.noVideoFiles())
                     debrid.selectFiles(torrentId, listOf(target.id))
                 }
             }
@@ -141,8 +141,8 @@ class ResolveStreamUseCase(
             }
 
             val link = pickFile(ready.files, source)?.let { ready.linkFor(it) }
-                ?: ready.links.firstOrNull()?.takeIf { source.season == null || ready.links.size == 1 }
-                ?: error(texts.noLinks(service.title))
+                ?: ready.links.singleOrNull()?.takeIf { ready.files.isEmpty() && source.fileIdx == null && source.fileName == null && source.season == null }
+                ?: throw InvalidCandidateException(texts.noLinks(service.title))
 
             emit(ResolveState.Progress(texts.unrestrictingLink()))
             val url = debrid.unrestrict(link)
@@ -156,27 +156,31 @@ class ResolveStreamUseCase(
             ResolveState.Failed(
                 e.message ?: texts.resolutionError(),
                 blocked = e is TorrentBlockedException,
+                terminal = e is DebridAccountException,
+                candidateInvalid = e is InvalidCandidateException,
             ),
         )
     }
 
     private fun pickFile(files: List<RdTorrentFile>, source: StreamSource): RdTorrentFile? {
         val videos = files.filter { it.isVideo }.ifEmpty { files }
-        source.fileName?.let { name ->
-            videos.firstOrNull { it.name.substringAfterLast('/').equals(name, ignoreCase = true) }
-                ?.let { return it }
-        }
         val season = source.season
         val episode = source.episode
+        source.fileName?.let { name ->
+            videos.firstOrNull { it.name.substringAfterLast('/').equals(name, ignoreCase = true) &&
+                (season == null || episode == null || !EpisodeNames.isAnother(it.name.substringAfterLast('/'), season, episode)) }
+                ?.let { return it }
+        }
         if (season != null && episode != null) {
             EpisodeNames.pick(videos.map { it.name }, season, episode)?.let { return videos[it] }
-            source.fileIdx?.let { idx -> files.firstOrNull { it.id == idx + 1 }?.let { return it } }
+            source.fileIdx?.let { idx -> videos.firstOrNull { it.id == idx + 1 && !EpisodeNames.isAnother(it.name.substringAfterLast('/'), season, episode) }?.let { return it } }
             // Mejor que falle y se pruebe otra fuente que poner otro capítulo (antes se cogía el archivo más grande).
             return videos.singleOrNull()?.takeUnless { EpisodeNames.isAnother(it.name.substringAfterLast('/'), season, episode) }
         }
         source.fileIdx?.let { idx ->
             files.firstOrNull { it.id == idx + 1 }?.let { return it }
         }
+        if (source.fileName != null || source.fileIdx != null) return null
         return videos.maxByOrNull { it.sizeBytes }
     }
 
@@ -192,12 +196,14 @@ class ResolveStreamUseCase(
             if (attempt > 0) delay(POLL_INTERVAL_MS)
             val info = debrid.torrentInfo(torrentId)
             if (info.status in RdTorrentInfo.STATUS_FAILED) {
-                error(texts.torrentStatus(service, info.status))
+                throw InvalidCandidateException(texts.torrentStatus(service, info.status))
             }
             if (done(info)) return info
         }
         return null
     }
+
+    private class InvalidCandidateException(message: String) : IllegalStateException(message)
 
     private companion object {
         val INFO_HASH = Regex("[0-9a-fA-F]{40}|[A-Za-z2-7]{32}")

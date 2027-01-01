@@ -13,6 +13,8 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,6 +33,7 @@ class CatalogHomeTraktTest {
         every { onlyReleasedEnabled } returns false
     }
     private val store = mockk<TokenStore>()
+    private val activeProfile = MutableStateFlow(Profile(id = "test", name = "Test", avatar = 0))
     private val repository = CatalogRepositoryImpl(
         tmdb = tmdb,
         torrentio = mockk(),
@@ -38,7 +41,7 @@ class CatalogHomeTraktTest {
         store = store,
         settings = settings,
         profiles = mockk<ProfileRepository> {
-            every { active } returns MutableStateFlow(Profile(id = "test", name = "Test", avatar = 0))
+            every { active } returns activeProfile
         },
         texts = texts,
         trakt = trakt,
@@ -77,6 +80,71 @@ class CatalogHomeTraktTest {
         coEvery { tmdb.discoverMovies(any(), any(), any(), any(), any()) } throws error
         coEvery { trakt.get(any(), null) } returns TraktResponse(503, null)
         assertEquals("TMDB unavailable", runCatching { repository.getHome(HomeFilter.MOVIES, 20) }.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `random discovery reaches a later page without list or progress`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        coEvery { tmdb.discoverMovieQuery(any(), any()) } answers {
+            val page = secondArg<Map<String, String>>().getValue("page").toInt()
+            TmdbPaginated(page, listOf(TmdbMovieDto(id = page, title = "Fixture $page", poster_path = "/fixture.jpg")), 10)
+        }
+        val item = repository.randomCatalogItem(HomeFilter.MOVIES, emptySet(), kotlin.random.Random(3))
+        assertTrue(item!!.id.toInt() > 1)
+        val second = repository.randomCatalogItem(HomeFilter.MOVIES, setOf(item.key), kotlin.random.Random(3))
+        assertTrue(second!!.key != item.key)
+    }
+
+    @Test
+    fun `random discovery falls back to the first accessible page`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        coEvery { tmdb.discoverMovieQuery(any(), any()) } answers {
+            if (secondArg<Map<String, String>>()["page"] != "1") throw java.io.IOException("fixture")
+            TmdbPaginated(1, listOf(TmdbMovieDto(id = 1, title = "Fixture", poster_path = "/fixture.jpg")), 3)
+        }
+        assertEquals("1", repository.randomCatalogItem(HomeFilter.MOVIES, emptySet(), kotlin.random.Random(5))?.id)
+    }
+
+    @Test
+    fun `series discovery queries only television and respects profile restrictions`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        activeProfile.value = activeProfile.value.copy(kids = true)
+        coEvery { tmdb.discoverTvQuery(any(), any()) } answers {
+            val query = secondArg<Map<String, String>>()
+            assertEquals("10762", query["with_genres"])
+            assertEquals("false", query["include_adult"])
+            TmdbPaginated(results = listOf(com.shieldstream.tv.network.dto.TmdbTvDto(id = 9, name = "Fixture", poster_path = "/fixture.jpg")))
+        }
+        assertEquals(com.shieldstream.tv.model.MediaType.TV, repository.randomCatalogItem(HomeFilter.TV, emptySet())?.type)
+        io.mockk.coVerify(exactly = 0) { tmdb.discoverMovieQuery(any(), any()) }
+    }
+
+    @Test
+    fun `mixed discovery tolerates unavailable movie catalog and returns a show`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        coEvery { tmdb.discoverMovieQuery(any(), any()) } throws java.io.IOException("fixture")
+        coEvery { tmdb.discoverTvQuery(any(), any()) } returns TmdbPaginated(results = listOf(com.shieldstream.tv.network.dto.TmdbTvDto(id = 9, name = "Fixture", poster_path = "/fixture.jpg")))
+        assertEquals(com.shieldstream.tv.model.MediaType.TV, repository.randomCatalogItem(HomeFilter.ALL, emptySet(), kotlin.random.Random(1))?.type)
+    }
+
+    @Test
+    fun `empty discovery and missing configuration are distinct states`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        coEvery { tmdb.discoverMovieQuery(any(), any()) } returns TmdbPaginated()
+        assertEquals(null, repository.randomCatalogItem(HomeFilter.MOVIES, emptySet()))
+        every { store.tmdbKey } returns null
+        assertTrue(runCatching { repository.randomCatalogItem(HomeFilter.MOVIES, emptySet()) }.isFailure)
+    }
+
+    @Test
+    fun `discovery cancellation is propagated to the request`() = runTest {
+        every { store.tmdbKey } returns "tmdb-fixture"
+        coEvery { tmdb.discoverMovieQuery(any(), any()) } coAnswers { kotlinx.coroutines.awaitCancellation() }
+        val job = kotlinx.coroutines.CoroutineScope(coroutineContext).launch { repository.randomCatalogItem(HomeFilter.MOVIES, emptySet()) }
+        runCurrent()
+        job.cancel()
+        job.join()
+        assertTrue(job.isCancelled)
     }
 
     private fun configureTmdb() {

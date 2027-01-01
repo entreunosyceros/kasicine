@@ -88,7 +88,6 @@ internal class HomeTop(
     val onPlay: (CatalogItem) -> Unit,
     val onOpenCategory: (Category) -> Unit,
     val onSurprise: () -> Unit,
-    val onPlaySomething: () -> Unit,
     /** null en los perfiles infantiles, que en su lugar tienen «Sorpréndeme». */
     val onWhatToWatch: (() -> Unit)?,
     val year: Int?,
@@ -158,7 +157,19 @@ internal fun HomePage(
     onNearEnd: ((String) -> Unit)? = null,
     /** Logo, edad, duración y géneros de un título. */
     loadFacts: suspend (CatalogItem) -> TitleFacts? = { null },
+    sectionFilter: com.shieldstream.tv.model.HomeFilter = com.shieldstream.tv.model.HomeFilter.ALL,
+    gridViewModel: SectionGridViewModel? = null,
 ) {
+    var expandedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var restoreHeader by rememberSaveable { mutableStateOf<String?>(null) }
+    val expandedRow = rows.firstOrNull { it.id == expandedId }
+    if (expandedRow != null && gridViewModel != null) {
+        SectionGrid(expandedRow, sectionFilter, gridViewModel, onItemClick) {
+            restoreHeader = expandedRow.id
+            expandedId = null
+        }
+        return
+    }
     val hasHero = top != null && top.featured.isNotEmpty()
     val hasChips = top != null
     val sections = remember(rows, hasHero, hasChips) { pageSections(rows.map { it.id }, hasHero, hasChips) }
@@ -171,6 +182,9 @@ internal fun HomePage(
     var sectionIndex by rememberSaveable { mutableIntStateOf(0) }
     val savedFocus = rememberSaveable { mutableStateOf(rows.firstOrNull()?.let(::firstKey).orEmpty()) }
     val requesters = remember { HashMap<String, FocusRequester>() }
+    val headerRequesters = remember { HashMap<String, FocusRequester>() }
+    var focusedHeader by remember { mutableStateOf<String?>(null) }
+    fun headerRequesterOf(key: String) = headerRequesters.getOrPut(key) { FocusRequester() }
     fun requesterOf(key: String) = requesters.getOrPut(key) { FocusRequester() }
 
     val currentLoadFacts by rememberUpdatedState(loadFacts)
@@ -216,7 +230,13 @@ internal fun HomePage(
     }
 
     LaunchedEffect(Unit) {
-        if (top?.preferTopBarFocus == true) {
+        val returning = restoreHeader
+        if (returning != null && returning in sections) {
+            val index = sections.indexOf(returning)
+            listState.scrollToItem(index)
+            headerRequesterOf(returning).requestFocusWithRetry()
+            restoreHeader = null
+        } else if (top?.preferTopBarFocus == true) {
             withFrameNanos { }
             top.focusTopBar()
             top.onTopBarFocusConsumed()
@@ -332,8 +352,16 @@ internal fun HomePage(
                     Section(
                         // Lo que queda por encima de lo enfocado desaparece: ahí van los datos del título.
                         visible = index >= sections.indexOf(section),
-                        onUp = { moveVertically(key, -1) },
-                        onDown = { moveVertically(key, 1) },
+                        onUp = {
+                            val row = rowsById[key]
+                            if (row != null && gridViewModel?.canOpen(row, sectionFilter) == true && focusedHeader != key) {
+                                runCatching { headerRequesterOf(key).requestFocus() }.getOrDefault(false)
+                            } else moveVertically(key, -1)
+                        },
+                        onDown = {
+                            if (focusedHeader == key) runCatching { requesterOf(key).requestFocus() }.getOrDefault(false)
+                            else moveVertically(key, 1)
+                        },
                     ) {
                         when (key) {
                             HERO_SECTION -> FeaturedCarousel(
@@ -358,7 +386,6 @@ internal fun HomePage(
                                     onWhatToWatch = it.onWhatToWatch,
                                     year = it.year,
                                     onYear = it.onYear,
-                                    onPlaySomething = it.onPlaySomething,
                                     requester = requesterOf(key),
                                     onFocused = { enter(key, geometry.chipsTop) },
                                     modifier = Modifier.padding(top = 9.dp, bottom = 18.dp),
@@ -381,6 +408,12 @@ internal fun HomePage(
                                     onContinueClick = onContinueClick,
                                     onUpNextClick = onUpNextClick,
                                     onMenu = { menu = it },
+                                    viewAllRequester = headerRequesterOf(key),
+                                    onViewAll = if (gridViewModel?.canOpen(row, sectionFilter) == true) ({ expandedId = row.id }) else null,
+                                    onViewAllFocused = { focused ->
+                                        if (focused) { focusedHeader = key; enter(key, geometry.rowCards) }
+                                        else if (focusedHeader == key) focusedHeader = null
+                                    },
                                 )
                             }
                         }

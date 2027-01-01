@@ -10,20 +10,27 @@ class SpanishAudioTest {
     }
 
     @Test
+    fun duplicateEvidenceRetainsRegionalAudioAndSubtitles() {
+        val original = SpanishAudio.classify("Movie.ENG.VOSE")
+        val regional = SpanishAudio.classify("Movie.ES-ES")
+        val merged = original.merge(regional)
+        assertEquals(6, merged.spanishPriority)
+        assertEquals(true, merged.spanishSubtitles)
+        assertEquals(true, "EN" in merged.audio)
+        assertEquals(true, "ES-ES" in merged.audio)
+    }
+
+    @Test
     fun `castellano said in the release name scores 3`() {
         assertScores(
             3,
             "Pelicula.2023.1080p.CAST.mkv",
             "Dune Parte Dos (2024) [BluRay 1080p][Castellano]",
             "Juego de Tronos - Temporada 1 [HDTV][Cap.101][AC3 5.1 Español Castellano]",
-            "El.Padrino.1972.1080p.BluRay.x264.ESP-ENG",
-            "Breaking.Bad.S01E02.720p.SPA.ENG.x264",
             "Dragon Ball Z 001 [Cast][DVDRip]",
             "La_casa_de_papel_1x01_castellano_hdtv.avi",
             "Oppenheimer.2023.2160p.UHD.BluRay.Spanish.Castilian.DTS-HD",
             "Shogun.S01E01.1080p.WEB-DL.es-ES.DDP5.1",
-            "Interstellar (2014) BDRip 1080p Audio Español AC3 5.1",
-            "The.Bear.S03E05esp.720p",
         )
     }
 
@@ -32,6 +39,11 @@ class SpanishAudioTest {
         assertScores(
             2,
             "Serie.S01E02.SPANISH.720p",
+            "El.Padrino.1972.1080p.BluRay.x264.ESP-ENG",
+            "Breaking.Bad.S01E02.720p.SPA.ENG.x264",
+            "Interstellar (2014) BDRip 1080p Audio Español AC3 5.1",
+            "The.Bear.S03E05esp.720p",
+            "Juego De Tronos Temporada 1 COMPLETA En Espanol",
             "Movie.2022.1080p.WEB-DL.Spanish_English.x264",
             "Movie.2021.BluRay.1080p.ES-EN.DTS",
             "Movie 2020 1080p [ES] x265",
@@ -97,9 +109,9 @@ class SpanishAudioTest {
     }
 
     @Test
-    fun `multi audio is a possible match the player verifies`() {
+    fun `multi audio does not establish spanish audio`() {
         assertScores(
-            1,
+            0,
             "[ToonsHub] Dragon Ball Super Beerus S01E05 1080p CR WEB-DL MULTi AAC2.0 H.264",
             "Serie.S01E01.1080p.NF.WEB-DL.MULTI.DDP5.1",
         )
@@ -115,7 +127,6 @@ class SpanishAudioTest {
             "Juego de tronos Temporada 1 completa [BDremux 1080p][DTS 5.1 Castellano-DTS 5.1 Ingles+Subs][ES-EN]",
             "Juego de Tronos 1x01 BD-Rip 1080p Castellano-Inglés por E",
             "Juego De Tronos Temporada-1 Completa 720p Español De Esp",
-            "Juego De Tronos Temporada 1 COMPLETA En Espanol",
         )
         assertScores(
             2,
@@ -141,13 +152,24 @@ class SpanishAudioTest {
     }
 
     @Test
+    fun evidenceDistinguishesAudioSubtitlesAndRegions() {
+        assertEquals(listOf("ES-ES~", "MULTI"), SpanishAudio.classify("Movie.2160p.DUAL.ES-ES").labels)
+        assertEquals(listOf("EN~", "VOSE~"), SpanishAudio.classify("Movie.ENG.SUB.ESP").labels)
+        assertEquals(listOf("MULTI"), SpanishAudio.classify("Movie.MULTI.2160p").labels)
+        assertEquals(1, SpanishAudio.score("Series.S01E02.ES-CO"))
+        assertEquals(0, SpanishAudio.score("The.Cast.2026.1080p"))
+        assertEquals(LanguageConfidence.CONFLICT, SpanishAudio.classify("Movie.LATINO", listOf("ES-ES")).confidence)
+        assertEquals(3, SpanishAudio.score("Movie.LATINO", listOf("ES-ES")))
+    }
+
+    @Test
     fun `addon flags count when the name says nothing`() {
         assertEquals(2, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("ES")))
         assertEquals(2, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("ES", "EN")))
         // Bandera entre muchos idiomas: suele ser la lista de subtítulos de un remux.
         assertEquals(1, SpanishAudio.score("Movie.2024.2160p.Remux", listOf("EN", "FR", "DE", "ES", "IT")))
         assertEquals(1, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("LAT")))
-        assertEquals(1, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("MULTI")))
+        assertEquals(0, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("MULTI")))
         // El nombre manda: VOSE con bandera española sigue siendo solo subtítulos.
         assertEquals(0, SpanishAudio.score("Movie.2024.1080p.VOSE", listOf("ES")))
         assertEquals(0, SpanishAudio.score("Movie.2024.1080p.WEB-DL", listOf("EN")))

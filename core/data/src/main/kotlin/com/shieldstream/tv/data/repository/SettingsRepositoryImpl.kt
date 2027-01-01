@@ -424,6 +424,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 askRating = prefs.getBoolean(KEY_ASK_RATING, d.askRating),
                 pauseInfo = prefs.getBoolean(KEY_PAUSE_INFO, d.pauseInfo),
                 tvName = devicePrefs.getString(KEY_TV_NAME, null),
+                showYearReview = prefs.getBoolean(KEY_SHOW_YEAR_REVIEW, true),
             ).normalized()
         },
     )
@@ -440,6 +441,7 @@ class SettingsRepositoryImpl @Inject constructor(
             .putInt(KEY_AUDIO_DELAY, next.audioDelayMs)
             .putBoolean(KEY_ASK_RATING, next.askRating)
             .putBoolean(KEY_PAUSE_INFO, next.pauseInfo)
+            .putBoolean(KEY_SHOW_YEAR_REVIEW, next.showYearReview)
             .apply()
         if (next.tvName != extrasFlow.value.tvName) devicePrefs.edit().putString(KEY_TV_NAME, next.tvName).apply()
         extrasFlow.value = next
@@ -490,6 +492,7 @@ class SettingsRepositoryImpl @Inject constructor(
         const val KEY_AUDIO_DELAY = "audio_delay_ms"
         const val KEY_ASK_RATING = "ask_rating"
         const val KEY_PAUSE_INFO = "pause_info"
+        const val KEY_SHOW_YEAR_REVIEW = "show_year_review"
         const val KEY_TV_NAME = "tv_name"
         const val KEY_PROVIDER = "catalog_provider"
         const val KEY_DEVICE_OPTIMIZATION = "device_optimization"

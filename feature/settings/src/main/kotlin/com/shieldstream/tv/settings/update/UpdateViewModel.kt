@@ -37,6 +37,8 @@ class UpdateViewModel @Inject constructor(
 
     fun update() = updates.downloadAndInstall()
 
+    fun confirmInstall() = updates.confirmInstall()
+
     fun later() = updates.dismissPrompt()
 
     fun cancel() = updates.cancel()

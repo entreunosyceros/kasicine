@@ -139,7 +139,9 @@ class UpdateRepositoryTest {
         try {
             every { PendingIntent.getBroadcast(context, 42, any(), any()) } returns pending
             val repo = repository(); repo.check(true); awaitState(repo) { it is UpdateState.Available }
-            repo.downloadAndInstall(); awaitState(repo) { it is UpdateState.Installing }
+            repo.downloadAndInstall(); awaitState(repo) { it is UpdateState.ReadyToInstall }
+            verify(exactly = 0) { session.commit(any()) }
+            repo.confirmInstall(); awaitState(repo) { it is UpdateState.Installing }
             verify(timeout = 2_000, exactly = 1) { session.commit(any()) }
             assertArrayEquals(bytes, output.toByteArray())
             repo.downloadAndInstall(); assertEquals(1, downloads.get())

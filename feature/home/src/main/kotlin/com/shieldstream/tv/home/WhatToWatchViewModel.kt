@@ -37,6 +37,7 @@ class WhatToWatchViewModel @Inject constructor(
     private val catalog: CatalogRepository,
     private val myList: MyListRepository,
     private val progress: WatchProgressRepository,
+    private val profiles: com.shieldstream.tv.domain.ProfileRepository,
 ) : ViewModel() {
     private val _pick = MutableStateFlow(WatchPick(time = timeFor(Calendar.getInstance())))
     val pick: StateFlow<WatchPick> = _pick.asStateFlow()
@@ -47,12 +48,35 @@ class WhatToWatchViewModel @Inject constructor(
     internal val facts = CardFacts { catalog.titleFacts(it) }
     val listed: Set<String> get() = myList.entries.value.mapTo(HashSet()) { it.key }
 
-    private val found = HashMap<WatchPick, List<CatalogItem>>()
+    private val found = object : LinkedHashMap<WatchPick, List<CatalogItem>>() { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<WatchPick, List<CatalogItem>>?): Boolean = size > 12 }
     private var job: Job? = null
 
-    init {
-        search()
+    val kids: Boolean get() = profiles.active.value.kids
+    private val recent = ArrayDeque<String>()
+    private var randomJob: Job? = null
+    private val _discovery = MutableStateFlow<DiscoveryState>(DiscoveryState.Idle)
+    internal val discovery = _discovery.asStateFlow()
+
+    fun discover(filter: com.shieldstream.tv.model.HomeFilter) {
+        randomJob?.cancel()
+        _discovery.value = DiscoveryState.Loading
+        randomJob = viewModelScope.launch {
+            try {
+                val item = catalog.randomCatalogItem(filter, recent.toSet())
+                if (item == null) _discovery.value = DiscoveryState.Empty
+                else {
+                    recent.remove(item.key)
+                    recent.addLast(item.key)
+                    while (recent.size > 12) recent.removeFirst()
+                    _discovery.value = DiscoveryState.Found(item)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { _discovery.value = DiscoveryState.Failed }
+        }
     }
+
+    fun cancelDiscovery() { randomJob?.cancel(); _discovery.value = DiscoveryState.Idle }
+    fun openIdeas() { if (!kids) search() }
 
     fun mood(mood: WatchMood) = change { it.copy(mood = mood, round = 0) }
     fun time(time: WatchTime) = change { it.copy(time = time, round = 0) }
@@ -118,4 +142,12 @@ internal fun seenKeys(progress: Map<String, WatchProgress>): Set<String> = progr
         "tv" -> "${MediaType.TV.name}_$id"
         else -> null
     }
+}
+
+internal sealed interface DiscoveryState {
+    data object Idle : DiscoveryState
+    data object Loading : DiscoveryState
+    data object Empty : DiscoveryState
+    data object Failed : DiscoveryState
+    data class Found(val item: CatalogItem) : DiscoveryState
 }

@@ -3,9 +3,9 @@ package com.shieldstream.tv.settings.transfer
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
-import android.os.Build
 import android.util.Log
 import com.shieldstream.tv.domain.BackupRepository
+import com.shieldstream.tv.domain.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import fi.iki.elonen.NanoHTTPD
 import java.io.ByteArrayInputStream
@@ -23,7 +23,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** Otra tele con Bambi que está ofreciendo su configuración en la red de casa. */
-data class TransferPeer(val name: String, val host: String, val port: Int)
+data class TransferPeer(val name: String, val host: String, val port: Int, val legacyName: Boolean = true) {
+    // Legacy senders used this exact prefix; keep the DNS-SD identity for discovery and removal.
+    val displayName: String get() = if (legacyName && name.startsWith("Bambi · ")) {
+        "KasiCine · ${name.removePrefix("Bambi · ")}"
+    } else name
+}
+
+internal fun transferServiceName(customName: String?): String = customName?.takeIf { it.isNotBlank() } ?: "KasiCine"
 
 /**
  * Pasa la configuración de Bambi de una tele a otra por la red de casa, sin cuentas ni nubes:
@@ -35,6 +42,7 @@ data class TransferPeer(val name: String, val host: String, val port: Int)
 class DeviceTransfer @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backup: BackupRepository,
+    private val settings: SettingsRepository,
 ) {
     private val nsd: NsdManager? get() = context.getSystemService(Context.NSD_SERVICE) as? NsdManager
 
@@ -57,7 +65,9 @@ class DeviceTransfer @Inject constructor(
         s.start(5_000)
         server = s
         val info = NsdServiceInfo().apply {
-            serviceName = "Bambi · ${Build.MODEL}"
+            serviceName = transferServiceName(settings.currentExtras.tvName)
+            // Optional metadata lets new receivers preserve even custom names using the old prefix.
+            setAttribute(NAME_FORMAT, "kasicine")
             serviceType = SERVICE_TYPE
             port = s.listeningPort
         }
@@ -129,7 +139,7 @@ class DeviceTransfer @Inject constructor(
                             override fun onServiceResolved(info: NsdServiceInfo) {
                                 val host = info.host?.hostAddress?.substringBefore('%') ?: return
                                 if (host == localIpv4Address()) return // esta misma tele
-                                val peer = TransferPeer(info.serviceName, host, info.port)
+                                val peer = TransferPeer(info.serviceName, host, info.port, legacyName = NAME_FORMAT !in info.attributes)
                                 _peers.value = (_peers.value.filterNot { it.name == peer.name } + peer)
                             }
                         },
@@ -190,6 +200,7 @@ class DeviceTransfer @Inject constructor(
         const val TAG = "DeviceTransfer"
         const val SERVICE_TYPE = "_bambiconfig._tcp."
         const val CODE_HEADER = "X-Bambi-Code"
+        const val NAME_FORMAT = "name-format"
         const val SESSION_MS = 10 * 60 * 1000L
         const val MAX_FAILURES = 5
     }

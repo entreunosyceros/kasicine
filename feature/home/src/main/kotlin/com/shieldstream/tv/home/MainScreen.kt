@@ -35,6 +35,7 @@ import com.shieldstream.tv.model.YearReview
 import com.shieldstream.tv.strings.R as StringsR
 import com.shieldstream.tv.strings.localizedStringResource
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.shieldstream.tv.ui.component.TopBar
 import com.shieldstream.tv.ui.component.TopTab
 import com.shieldstream.tv.ui.component.downloadIndicatorState
@@ -52,7 +53,8 @@ fun MainScreen(
     onOpenSettings: () -> Unit,
     onOpenDownloads: () -> Unit = {},
     onWhatToWatch: () -> Unit = {},
-    onOpenYear: () -> Unit = {},
+    onOpenYear: (Int) -> Unit = {},
+    showYearReview: Boolean = true,
     /** Perfil infantil: no tiene resumen del año. */
     kids: Boolean = false,
     profileInitial: String? = null,
@@ -62,7 +64,18 @@ fun MainScreen(
     /** Búsqueda mandada desde el móvil: cada id nuevo abre el buscador. */
     remoteSearchId: Long? = null,
 ) {
-    val year = remember(kids) { YearReview.yearFor(java.util.Calendar.getInstance()).takeIf { !kids } }
+    var currentYear by remember { mutableStateOf(YearReview.yearFor(java.util.Calendar.getInstance())) }
+    LifecycleResumeEffect(Unit) {
+        currentYear = YearReview.yearFor(java.util.Calendar.getInstance())
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            currentYear = YearReview.yearFor(java.util.Calendar.getInstance())
+            delay(60_000L)
+        }
+    }
+    val year = currentYear.takeIf { showYearReview && !kids }
     var tab by rememberSaveable { mutableStateOf(TopTab.HOME) }
     var category by rememberSaveable { mutableStateOf<Category?>(null) }
     var focusMenuAfterSwitch by remember { mutableStateOf(false) }
@@ -108,7 +121,7 @@ fun MainScreen(
             downloads = downloadIndicatorState(downloadList),
             onDownloads = onOpenDownloads,
             year = year?.let { localizedStringResource(StringsR.string.year_cover, it.toString()) },
-            onYear = onOpenYear,
+            onYear = { year?.let(onOpenYear) },
         )
     }
 
@@ -180,7 +193,7 @@ fun MainScreen(
                     onOpenCategory = { category = it },
                     onWhatToWatch = onWhatToWatch,
                     year = year,
-                    onYear = onOpenYear,
+                    onYear = { year?.let(onOpenYear) },
                     onContentReady = episodeCenter::activate,
                     topBar = topBar,
                     topBarRequester = topBarRequester,

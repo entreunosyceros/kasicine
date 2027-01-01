@@ -48,6 +48,8 @@ fun CategoryScreen(
             is HomeUiState.Error -> HomeError(s.message, onRetry = { viewModel.load(category, filter, force = true) })
             is HomeUiState.Content -> HomePage(
                 rows = s.rows,
+                sectionFilter = filter,
+        gridViewModel = hiltViewModel(),
                 onItemClick = onItemClick,
                 onBack = onBack,
                 header = category.localizedTitle(),

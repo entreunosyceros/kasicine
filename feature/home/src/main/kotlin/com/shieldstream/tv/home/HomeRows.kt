@@ -1,6 +1,8 @@
 package com.shieldstream.tv.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import com.shieldstream.tv.ui.component.tvClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -221,13 +223,16 @@ internal fun CatalogRowView(
     onContinueClick: ((CatalogItem, ContinueInfo) -> Unit)?,
     onUpNextClick: ((CatalogItem, Episode) -> Unit)?,
     onMenu: (RowMenu) -> Unit,
+    viewAllRequester: FocusRequester = remember { FocusRequester() },
+    onViewAll: (() -> Unit)? = null,
+    onViewAllFocused: (Boolean) -> Unit = {},
 ) {
     val leading = if (row.style == RowStyle.TOP10) ContentStart + Top10NumberWidth else ContentStart
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 7.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = ContentStart, bottom = 5.dp).height(RowHeaderHeight - 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = ContentStart, end = ContentStart, bottom = 5.dp).height(RowHeaderHeight - 5.dp),
         ) {
             Text(
                 text = row.title,
@@ -237,6 +242,17 @@ internal fun CatalogRowView(
                 color = Color.White,
                 maxLines = 1,
             )
+            if (onViewAll != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                var headerFocused by remember { mutableStateOf(false) }
+                Text(catalogText("Ver todo ›", "View all ›"), fontSize = 13.sp,
+                    color = if (headerFocused) Color.Black else Color.White,
+                    modifier = Modifier.focusRequester(viewAllRequester).onFocusChanged {
+                        headerFocused = it.isFocused
+                        onViewAllFocused(it.isFocused)
+                    }.background(if (headerFocused) Color.White else Color.Transparent)
+                        .tvClickable(onClick = onViewAll).padding(horizontal = 10.dp))
+            }
             // Solo en la fila enfocada: repetido en todas ensucia la página.
             if (focused && (row.style == RowStyle.CONTINUE || row.style == RowStyle.UP_NEXT || row.style == RowStyle.MY_LIST)) {
                 Text(

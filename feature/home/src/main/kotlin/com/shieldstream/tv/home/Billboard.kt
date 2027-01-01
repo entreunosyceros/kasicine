@@ -426,7 +426,6 @@ internal fun CategoryChips(
     onFocused: () -> Unit,
     modifier: Modifier = Modifier,
     onSurprise: (() -> Unit)? = null,
-    onPlaySomething: (() -> Unit)? = null,
     onWhatToWatch: (() -> Unit)? = null,
     /** «Tu 2026», cuando toca. */
     year: Int? = null,
@@ -434,7 +433,6 @@ internal fun CategoryChips(
 ) {
     val whatLabel = if (onWhatToWatch != null) localizedStringResource(StringsR.string.what_to_watch) else ""
     val yearLabel = if (year != null) localizedStringResource(StringsR.string.year_cover, year.toString()) else ""
-    val playLabel = if (onPlaySomething != null) localizedStringResource(StringsR.string.home_play_something) else ""
     val surpriseLabel = if (onSurprise != null) localizedStringResource(StringsR.string.home_surprise_me) else ""
     val entries = buildList {
         if (onWhatToWatch != null) {
@@ -442,9 +440,6 @@ internal fun CategoryChips(
         }
         if (year != null) {
             add(HomeChip("year", yearLabel, AppIcons.Star, onYear))
-        }
-        if (onPlaySomething != null) {
-            add(HomeChip("play_something", playLabel, AppIcons.Play, onPlaySomething))
         }
         if (onSurprise != null) {
             add(HomeChip("surprise_me", surpriseLabel, AppIcons.Bolt, onSurprise))

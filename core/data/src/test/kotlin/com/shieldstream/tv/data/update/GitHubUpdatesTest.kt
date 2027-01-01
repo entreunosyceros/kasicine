@@ -31,6 +31,13 @@ class GitHubUpdatesTest {
         assertEquals(problem, actual?.problem)
     }
 
+    @Test fun `stable 0 1 9 release is accepted by the existing three component contract`() {
+        val update = parse(release.replace("0.1.10", "0.1.9"), manifest.replace("0.1.10", "0.1.9").replace("\"versionCode\":11", "\"versionCode\":10"))
+        assertEquals("0.1.9", update.version)
+        assertEquals(10L, update.versionCode)
+        rejects(UpdateProblem.INVALID_METADATA) { parse(release.replace("0.1.10", "0.1.8.1")) }
+    }
+
     @Test fun `valid stable release identifies the precise APK and numeric version`() {
         val update = parse()
         assertEquals(11L, update.versionCode)
@@ -38,6 +45,12 @@ class GitHubUpdatesTest {
         assertEquals(url, update.apkUrl)
         assertEquals(digest, update.sha256)
         assertTrue(update.notes.contains("<script>"))
+    }
+    @Test fun `uppercase tag uses the actual published asset paths`() {
+        val update = parse(release.replace("v0.1.10", "V0.1.10"))
+        assertEquals("V0.1.10", update.releaseTag)
+        assertEquals(url.replace("v0.1.10", "V0.1.10"), update.apkUrl)
+        rejects(UpdateProblem.INVALID_METADATA) { parse(release.replace("\"tag_name\":\"v0.1.10\"", "\"tag_name\":\"V0.1.10\"")) }
     }
     @Test fun `draft and prerelease are excluded`() {
         rejects(UpdateProblem.NO_RELEASE) { parse(release.replace("\"draft\":false", "\"draft\":true")) }

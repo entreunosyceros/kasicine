@@ -4,6 +4,7 @@ import com.shieldstream.tv.domain.AllDebridRepository
 import com.shieldstream.tv.domain.ApiKeysRepository
 import com.shieldstream.tv.domain.ApiService
 import com.shieldstream.tv.domain.DebridService
+import com.shieldstream.tv.domain.DebridAccountException
 import com.shieldstream.tv.model.RdTorrentFile
 import com.shieldstream.tv.model.RdTorrentInfo
 import com.shieldstream.tv.network.api.AllDebridApi
@@ -33,17 +34,17 @@ class AllDebridRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addMagnet(magnet: String): String {
-        val response = api.uploadMagnet(authorization(), magnet)
+        val response = accountRequest { api.uploadMagnet(authorization(), magnet) }
         val data = response.requireData()
         val uploaded = data.magnets.firstOrNull()
             ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
-        uploaded.error?.let { throw IOException(it.message ?: texts.get(StringsR.string.data_couldn_t_verify)) }
+        uploaded.error?.let { throw failure(it.code, it.message) }
         return uploaded.id?.takeIf { it > 0 }?.toString()
             ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
     }
 
     override suspend fun torrentInfo(torrentId: String): RdTorrentInfo {
-        val status = api.magnetStatus(authorization(), torrentId).requireData().magnets
+        val status = accountRequest { api.magnetStatus(authorization(), torrentId) }.requireData().magnets
             .firstOrNull { it.id.toString() == torrentId }
             ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
         val files = if (status.statusCode == ALLDEBRID_READY) magnetFiles(torrentId) else emptyList()
@@ -70,12 +71,10 @@ class AllDebridRepositoryImpl @Inject constructor(
 
     override suspend fun unrestrict(link: String): String {
         return try {
-            val response = api.unlock(agent = "Bambi", apiKey = key(), link = link)
+            val response = accountRequest { api.unlock(agent = "Bambi", apiKey = key(), link = link) }
             val unlocked = response.data?.link.orEmpty()
             if (response.status != "success" || unlocked.isBlank()) {
-                throw IOException(
-                    response.error?.message ?: texts.get(StringsR.string.data_couldn_t_unrestrict_the_link),
-                )
+                throw failure(response.error?.code, response.error?.message ?: texts.get(StringsR.string.data_couldn_t_unrestrict_the_link))
             }
             unlocked
         } catch (e: CancellationException) {
@@ -84,10 +83,10 @@ class AllDebridRepositoryImpl @Inject constructor(
     }
 
     private suspend fun magnetFiles(torrentId: String): List<RdTorrentFile> {
-        val magnet = api.magnetFiles(authorization(), torrentId).requireData().magnets.firstOrNull()
+        val magnet = accountRequest { api.magnetFiles(authorization(), torrentId) }.requireData().magnets.firstOrNull()
             ?: throw IOException(texts.get(StringsR.string.data_empty_response))
         magnet.error?.let { error ->
-            throw IOException(error.message ?: texts.get(StringsR.string.data_empty_response))
+            throw failure(error.code, error.message)
         }
         return flattenFiles(magnet)
     }
@@ -121,13 +120,24 @@ class AllDebridRepositoryImpl @Inject constructor(
 
     private fun key(): String = keys.keys.value[ApiService.ALLDEBRID]
         ?.takeIf { it.isNotBlank() }
-        ?: error(texts.get(StringsR.string.data_debrid_key_missing, DebridService.ALLDEBRID.title))
+        ?: throw DebridAccountException(texts.get(StringsR.string.data_debrid_key_missing, DebridService.ALLDEBRID.title))
 
     private fun <T> AllDebridResponse<T>.requireData(): T {
         if (status != "success") {
-            throw IOException(error?.message ?: texts.get(StringsR.string.data_couldn_t_verify))
+            throw failure(error?.code, error?.message)
         }
         return data ?: throw IOException(texts.get(StringsR.string.data_couldn_t_verify))
+    }
+
+    private fun failure(code: String?, message: String?): Exception {
+        val text = message ?: texts.get(StringsR.string.data_couldn_t_verify)
+        return if (code?.startsWith("AUTH_") == true || code in setOf("ACCOUNT_INVALID", "MAGNET_MUST_BE_PREMIUM", "MAINTENANCE", "NO_SERVER")) DebridAccountException(text) else IOException(text)
+    }
+
+    private suspend fun <T> accountRequest(block: suspend () -> T): T = try { block() }
+    catch (e: retrofit2.HttpException) {
+        if (e.code() in setOf(401, 403, 429)) throw DebridAccountException(texts.get(StringsR.string.data_couldn_t_verify))
+        throw e
     }
 
     private companion object {

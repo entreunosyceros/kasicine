@@ -39,6 +39,7 @@ data class CatalogRow(
     val upNext: Map<String, UpNextInfo> = emptyMap(),
     /** Catálogo infinito: la fila no da la vuelta y pide más títulos al llegar al final. */
     val endless: Boolean = false,
+    val fullItems: List<CatalogItem>? = null,
 )
 
 data class UpNextInfo(

@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.1.9] - KasiCine
+
+- Refinamiento de la animación de inicio con el logotipo transparente, sin texto duplicado.
+- Tarjetas adaptadas a Android TV en «¿Qué ver?» y retirada de «Reproduce algo».
+- Reutilización de la elegibilidad de «Ver todo» para reducir trabajo repetido en Inicio.
+- Recuperación de fuentes durante la resolución, conservando el presupuesto de intentos y la selección manual.
+- Diagnóstico acotado de los intentos y fallos de resolución.
+- Actualización compatible con el formato de versiones establecido en 0.1.8.
+
+## [0.1.8] - KasiCine
+
+- Imagen transparente para la animación de inicio, conservando su duración.
+- Descubrimiento aleatorio de películas y series desde el catálogo general de TMDB.
+- Acceso «Ver todo» a las filas compatibles, con cuadrícula y paginación progresiva.
+- Prioridad coherente de castellano, español genérico, VOSE y latino en el orden de fuentes cuando está activada la preferencia.
+
+## [0.1.7] - KasiCine
+
+- Notas de actualización desplazables con el mando y aviso previo al instalador de Android.
+- Compatibilidad con etiquetas de GitHub Releases `v` y `V`, manteniendo las verificaciones de integridad.
+- Resumen del año natural con acceso configurable desde Ajustes y configuración remota.
+- Evidencia lingüística de las fuentes, incluyendo castellano, español latino, español genérico, subtítulos y multiaudio.
+- Diagnóstico ordinario de reproducción ampliado con formatos disponibles, decodificadores y contexto de recuperación.
+- Identidad KasiCine en la transferencia de configuración y detección de dispositivos cercanos, conservando el protocolo existente.
+
 ## [0.1.6] - KasiCine
 
 - Tema Butaca, basado en Cristal, con paleta morada y acento propio. Es el tema inicial cuando no existe una elección guardada.

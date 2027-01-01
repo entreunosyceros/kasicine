@@ -198,6 +198,33 @@ class SourceFailoverControllerTest {
         assertEquals(listOf("first", "auth"), fixture.requested)
     }
 
+    @Test
+    fun `uncached candidates advance in order and emit safe resolution outcomes`() = runTest {
+        val fixture = Fixture(listOf(source(id = "one"), source(id = "two"), source(id = "three")))
+        fixture.behavior = { source -> if (source.id == "three") flowOf(ResolveState.Ready("fixture-url")) else flowOf(ResolveState.Failed("unavailable", notCached = true)) }
+        val events = fixture.controller.resolve(0).toList()
+        assertEquals(listOf("one", "two", "three"), fixture.requested)
+        assertEquals(listOf("not_immediately_available", "not_immediately_available", "ready"), events.filterIsInstance<SourceResolutionEvent.Outcome>().map { it.kind })
+        assertEquals(2, events.filterIsInstance<SourceResolutionEvent.Ready>().single().index)
+    }
+
+    @Test
+    fun `account failure stops even during initial automatic resolution`() = runTest {
+        val fixture = Fixture(listOf(source(id = "one"), source(id = "two")))
+        fixture.behavior = { flowOf(ResolveState.Failed("account denied", terminal = true)) }
+        val events = fixture.controller.resolve(0).toList()
+        assertEquals(listOf("one"), fixture.requested)
+        assertEquals("account denied", events.filterIsInstance<SourceResolutionEvent.Error>().single().message)
+    }
+
+    @Test
+    fun `manual selection does not advance unless permitted`() = runTest {
+        val fixture = Fixture(listOf(source(id = "one"), source(id = "two")))
+        fixture.behavior = { flowOf(ResolveState.Failed("unavailable", notCached = true)) }
+        fixture.controller.resolve(0, allowAlternatives = false).toList()
+        assertEquals(listOf("one"), fixture.requested)
+    }
+
     private class Fixture(
         queue: List<StreamSource>,
         spanishOnly: Boolean = false,

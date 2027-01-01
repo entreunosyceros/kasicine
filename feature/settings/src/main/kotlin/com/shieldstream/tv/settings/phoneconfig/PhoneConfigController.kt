@@ -71,6 +71,7 @@ data class PhonePreferencesDto(
     val onlyReleased: Boolean = true,
     val autoSoftwareAudio: Boolean = true,
     val askRating: Boolean = false,
+    val showYearReview: Boolean = true,
 )
 
 @Serializable
@@ -113,6 +114,7 @@ data class PhoneConfigUpdateDto(
     val onlyReleased: Boolean? = null,
     val autoSoftwareAudio: Boolean? = null,
     val askRating: Boolean? = null,
+    val showYearReview: Boolean? = null,
     val keys: List<PhoneKeyUpdateDto> = emptyList(),
     val addons: List<PhoneAddonUpdateDto> = emptyList(),
     val language: String? = null,
@@ -191,6 +193,7 @@ class PhoneConfigController @Inject constructor(
                 onlyReleased = settings.onlyReleased.first(),
                 autoSoftwareAudio = settings.autoSoftwareAudio.first(),
                 askRating = settings.currentExtras.askRating,
+                showYearReview = settings.currentExtras.showYearReview,
             ),
             addons = addons.mapIndexed { index, addon ->
                 PhoneAddonDto(
@@ -329,6 +332,7 @@ class PhoneConfigController @Inject constructor(
         request.onlyReleased?.let { settings.setOnlyReleased(it) }
         request.autoSoftwareAudio?.let { settings.setAutoSoftwareAudio(it) }
         request.askRating?.let { ask -> settings.updateExtras { it.copy(askRating = ask) } }
+        request.showYearReview?.let { show -> settings.updateExtras { it.copy(showYearReview = show) } }
         if (setupChanges != null) {
             val (language, audio, subtitles) = setupChanges
             if (language != null) {

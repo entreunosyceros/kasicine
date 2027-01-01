@@ -87,6 +87,7 @@ class TorrentioLinkResolverImpl @Inject constructor(
                         return@withContext DebridLink.Problem(
                         texts.get(StringsR.string.data_link_http_error, Uri.parse(current).host.toString(), response.code, service),
                         notCached = false,
+                        terminal = response.code in setOf(401, 403, 429),
                     )
                     }
                 }
@@ -112,14 +113,14 @@ class TorrentioLinkResolverImpl @Inject constructor(
             file.startsWith("download_failed") -> DebridLink.Problem(texts.get(StringsR.string.data_download_failed, service), notCached = true)
             file.startsWith("failed_access") -> DebridLink.Problem(
                 texts.get(StringsR.string.data_invalid_or_expired_key, service),
-                notCached = false,
+                notCached = false, terminal = true,
             )
             file.startsWith("failed_rar") -> DebridLink.Problem(texts.get(StringsR.string.data_this_source_is_packed_in_a_rar), notCached = true)
             file.startsWith("failed_too_big") -> DebridLink.Problem(texts.get(StringsR.string.data_source_too_big, service), notCached = true)
             file.startsWith("failed_opening") -> DebridLink.Problem(texts.get(StringsR.string.data_open_source_failed, service), notCached = true)
             file.startsWith("failed_infringement") -> DebridLink.Problem(texts.get(StringsR.string.data_source_copyright, service), notCached = true)
-            file.startsWith("limits_exceeded") -> DebridLink.Problem(texts.get(StringsR.string.data_download_limit, service), notCached = false)
-            file.startsWith("blocked_access") -> DebridLink.Problem(texts.get(StringsR.string.data_service_blocked, service), notCached = false)
+            file.startsWith("limits_exceeded") -> DebridLink.Problem(texts.get(StringsR.string.data_download_limit, service), notCached = false, terminal = true)
+            file.startsWith("blocked_access") -> DebridLink.Problem(texts.get(StringsR.string.data_service_blocked, service), notCached = false, terminal = true)
             file.startsWith("failed_unavailable") -> DebridLink.Problem(texts.get(StringsR.string.data_service_unavailable, service), notCached = false)
             else -> DebridLink.Problem(texts.get(StringsR.string.data_torrentio_link_failed, service), notCached = true)
         }

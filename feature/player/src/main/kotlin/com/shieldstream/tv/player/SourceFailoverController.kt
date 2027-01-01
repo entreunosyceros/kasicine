@@ -13,10 +13,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
 internal sealed interface SourceResolutionEvent {
+    data class Attempt(val index: Int, val language: Int, val changing: Boolean) : SourceResolutionEvent
+    data class Outcome(val index: Int, val language: Int, val kind: String, val durationMs: Long) : SourceResolutionEvent
     data class Resolving(val message: String, val attempt: Int, val total: Int) : SourceResolutionEvent
     data class Ready(val url: String, val index: Int, val source: StreamSource) : SourceResolutionEvent
     data class Fallback(val index: Int, val notice: String) : SourceResolutionEvent
-    data class Error(val message: String) : SourceResolutionEvent
+    data class Error(val message: String, val limitReached: Boolean = false, val terminal: Boolean = false) : SourceResolutionEvent
 }
 
 internal sealed interface SourceFailoverAction {
@@ -45,6 +47,7 @@ internal class SourceFailoverController(
     private var spanishFallback: Int? = null
     private var lastQueueError = ""
     private var allNotCached = true
+    private var terminalFailure = false
     private val attempted = mutableSetOf<String>()
     private val rejected = mutableSetOf<String>()
     var attempts = 0
@@ -57,10 +60,10 @@ internal class SourceFailoverController(
     private fun key(source: StreamSource): String =
         source.infoHash.lowercase().ifBlank { source.id } + ":" + (source.fileIdx ?: -1)
 
-    fun nextEligibleIndex(): Int? = if (attempts >= attemptLimit) null else
+    fun nextEligibleIndex(): Int? = if (terminalFailure || attempts >= attemptLimit) null else
         (queueIndex + 1 until queue.size).firstOrNull { key(queue[it]) !in attempted }
 
-    fun canRetry(): Boolean = attempts < attemptLimit && queue.getOrNull(queueIndex) != null
+    fun canRetry(): Boolean = !terminalFailure && attempts < attemptLimit && queue.getOrNull(queueIndex) != null
 
     /** Decoding failed for the current candidate. A callback can never advance back to a rejected source. */
     fun rejectDecoderError(): Int? {
@@ -84,6 +87,9 @@ internal class SourceFailoverController(
             attempted.add(id)
             if (!reuse) attempts++
             queueIndex = index
+            val language = source.languageEvidence.spanishPriority
+            val started = System.nanoTime()
+            emit(SourceResolutionEvent.Attempt(index, language, index != from))
             var outcome: ResolveState? = null
             resolveStreamUseCase(source).collect { state ->
                 when (state) {
@@ -94,8 +100,10 @@ internal class SourceFailoverController(
                     is ResolveState.Ready, is ResolveState.Failed -> outcome = state
                 }
             }
+            val duration = (System.nanoTime() - started) / 1_000_000L
             when (val result = outcome) {
                 is ResolveState.Ready -> {
+                    emit(SourceResolutionEvent.Outcome(index, language, "ready", duration))
                     queueIndex = index
                     everPlayed = false
                     slateChecked = false
@@ -104,17 +112,29 @@ internal class SourceFailoverController(
                     return@flow
                 }
                 is ResolveState.Failed -> {
+                    val kind = when {
+                        result.terminal -> "account_or_access"
+                        result.notCached -> "not_immediately_available"
+                        result.blocked -> "blocked"
+                        result.candidateInvalid -> "invalid_candidate"
+                        else -> "resolution_failed"
+                    }
+                    emit(SourceResolutionEvent.Outcome(index, language, kind, duration))
                     if (result.blocked && !reuse) attempts--
                     rejected.add(id)
                     lastQueueError = result.message
                     if (!result.notCached) allNotCached = false
                     // A service failure without a typed availability result cannot safely be retried as part of decoder recovery.
-                    if (recovering && !result.notCached && !result.blocked) {
-                        emit(SourceResolutionEvent.Error(lastQueueError))
+                    if (result.terminal || (recovering && !result.notCached && !result.blocked && !result.candidateInvalid)) {
+                        terminalFailure = result.terminal
+                        emit(SourceResolutionEvent.Error(lastQueueError, terminal = result.terminal))
                         return@flow
                     }
                 }
-                else -> Unit
+                else -> {
+                    allNotCached = false
+                    emit(SourceResolutionEvent.Outcome(index, language, "no_result", duration))
+                }
             }
         }
         spanishFallback?.takeIf { allowAlternatives && attempts < attemptLimit && key(queue[it]) !in rejected }?.let { back ->
@@ -136,6 +156,7 @@ internal class SourceFailoverController(
                 } else {
                     texts.get(StringsR.string.player_none_of_the_sources_tried_worked) + "\n$lastQueueError"
                 },
+                limitReached = allowAlternatives && attempts >= attemptLimit && (queueIndex + 1 until queue.size).any { key(queue[it]) !in attempted },
             ),
         )
     }
@@ -152,7 +173,7 @@ internal class SourceFailoverController(
         if (known.any { it == "es" || it.startsWith("es-") || it == "spa" } || (!spanishOnly && known.isEmpty())) {
             return SourceFailoverAction.AudioAccepted
         }
-        Log.i("PlayerVM", "Sin audio en castellano (${known.distinct()}): ${source.title.take(80)}")
+        Log.i("PlayerVM", "Sin audio en castellano (${known.distinct()})")
         // Primero una que diga castellano de verdad; si no hay, cualquiera que apunte a español.
         val candidates = (queueIndex + 1 until queue.size).filter { key(queue[it]) !in attempted }
         val next = if (attempts >= attemptLimit) null else candidates.firstOrNull { queue[it].advertisesSpanishAudio }
@@ -182,7 +203,7 @@ internal class SourceFailoverController(
         val hasNext = next != null
         // Sin otra a la que pasar solo se descarta si es imposible que sea lo que dice (un corto de verdad se puede ver).
         if (!hasNext && source.sizeBytes / duration < IMPOSSIBLE_BYTES_PER_MS) return null
-        Log.i("PlayerVM", "Vídeo de error del addon (${duration / 1000} s, dice ${source.sizeBytes / 1_000_000} MB): ${source.title.take(80)}")
+        Log.i("PlayerVM", "Vídeo de error del addon (${duration / 1000} s, dice ${source.sizeBytes / 1_000_000} MB)")
         lastQueueError = texts.get(StringsR.string.player_the_addon_couldn_t_find_this_source)
         allNotCached = false
         if (!hasNext) return SourceFailoverAction.FatalError(lastQueueError)

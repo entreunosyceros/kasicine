@@ -33,10 +33,13 @@ enum class DebridService(
 
 class TorrentBlockedException(message: String) : IllegalStateException(message)
 
+/** Account-wide failure for which trying additional candidates is not appropriate. */
+class DebridAccountException(message: String) : IllegalStateException(message)
+
 sealed interface DebridLink {
     data class Ready(val url: String) : DebridLink
 
-    data class Problem(val message: String, val notCached: Boolean) : DebridLink
+    data class Problem(val message: String, val notCached: Boolean, val terminal: Boolean = false) : DebridLink
 }
 
 interface TorrentioLinkResolver {

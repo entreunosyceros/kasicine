@@ -177,6 +177,58 @@ class CatalogRepositoryImpl @Inject constructor(
         return featured.filter { it.item.isReleased(today) }
     }
 
+    override suspend fun randomCatalogItem(filter: HomeFilter, recent: Set<String>, random: kotlin.random.Random): CatalogItem? {
+        check(key.isNotBlank()) { "TMDB configuration required" }
+        val profile = profiles.active.value
+        val types = when (filter) {
+            HomeFilter.MOVIES -> listOf(MediaType.MOVIE)
+            HomeFilter.TV -> listOf(MediaType.TV)
+            HomeFilter.ALL -> listOf(MediaType.MOVIE, MediaType.TV).shuffled(random)
+        }
+        var failure: Exception? = null
+        var fallback: CatalogItem? = null
+        for (type in types) {
+            val params = mutableMapOf("include_adult" to "false", "sort_by" to "popularity.desc")
+            if (profile.kids) {
+                if (type == MediaType.MOVIE) {
+                    params["with_genres"] = "16|10751"
+                    params["certification_country"] = "US"
+                    params["certification.lte"] = com.shieldstream.tv.model.KidsAge.usCertification(profile.kidsMaxAge)
+                } else params["with_genres"] = "10762"
+            }
+            suspend fun load(page: Int): Pair<Int, List<CatalogItem>> {
+                val query = params + ("page" to page.toString())
+                return if (type == MediaType.MOVIE) {
+                    val response = tmdb.discoverMovieQuery(key, query)
+                    response.total_pages to response.results.map { it.toCatalogItem() }
+                } else {
+                    val response = tmdb.discoverTvQuery(key, query)
+                    response.total_pages to response.results.map { it.toCatalogItem() }
+                }
+            }
+            suspend fun pick(items: List<CatalogItem>): CatalogItem? {
+                val candidates = items.filter { it.posterUrl != null }.distinctBy { it.key }
+                val eligible = if (settings.onlyReleasedEnabled) releasedItems(candidates) else candidates
+                fallback = fallback ?: eligible.randomOrNull(random)
+                return eligible.filter { it.key !in recent }.randomOrNull(random)
+            }
+            try {
+                val first = load(1)
+                val pages = first.first.coerceIn(1, 500)
+                if (pages > 1) {
+                    val sampled = try { load(random.nextInt(2, pages + 1)).second }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { emptyList() }
+                    pick(sampled)?.let { if (profile.id == profiles.active.value.id) return it else return null }
+                }
+                pick(first.second)?.let { if (profile.id == profiles.active.value.id) return it else return null }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { failure = e }
+        }
+        if (profile.id != profiles.active.value.id) return null
+        return fallback ?: failure?.let { throw it }
+    }
+
     override suspend fun getCategoryRows(category: Category, filter: HomeFilter): List<CatalogRow> =
         if (kids && category !in Category.KIDS_SAFE) emptyList() else extras.categoryRows(category, filter).onlyReleased()
 

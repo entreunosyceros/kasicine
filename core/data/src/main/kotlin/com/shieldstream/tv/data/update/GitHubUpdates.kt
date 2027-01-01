@@ -34,14 +34,14 @@ internal object ReleaseContract {
     private val hashPattern = Regex("[a-fA-F0-9]{64}")
     private val cdnHosts = setOf("release-assets.githubusercontent.com", "objects.githubusercontent.com")
 
-    data class Release(val version: String, val notes: String, val assets: JsonArray) {
+    data class Release(val version: String, val tag: String, val notes: String, val assets: JsonArray) {
         fun asset(name: String): JsonObject {
             val candidates = assets.filterIsInstance<JsonObject>().filter { it.text("name") == name }
             requireUpdate(candidates.size == 1, if (name == UpdateDistribution.METADATA_FILENAME) UpdateProblem.INVALID_METADATA else UpdateProblem.NO_APK)
             return candidates.single()
         }
         fun url(asset: JsonObject, name: String): String {
-            val expected = "${UpdateDistribution.REPOSITORY_URL}/releases/download/v$version/$name"
+            val expected = "${UpdateDistribution.REPOSITORY_URL}/releases/download/$tag/$name"
             requireUpdate(asset.text("browser_download_url") == expected && asset.text("state") == "uploaded", UpdateProblem.INVALID_METADATA)
             return expected
         }
@@ -51,10 +51,10 @@ internal object ReleaseContract {
         val release = parseObject(json, body)
         requireUpdate(release.boolean("draft") == false && release.boolean("prerelease") == false, UpdateProblem.NO_RELEASE)
         val tag = release.text("tag_name").orEmpty()
-        val version = tag.removePrefix("v")
-        requireUpdate(tag.startsWith("v") && versionPattern.matches(version), UpdateProblem.INVALID_METADATA)
+        val version = tag.drop(1)
+        requireUpdate(tag.firstOrNull() in listOf('v', 'V') && versionPattern.matches(version), UpdateProblem.INVALID_METADATA)
         val assets = release["assets"] as? JsonArray ?: throw UpdateException(UpdateProblem.INVALID_METADATA)
-        return Release(version, release.text("body").orEmpty().take(12_000), assets)
+        return Release(version, tag, release.text("body").orEmpty().take(12_000), assets)
     }
 
     fun parseUpdate(json: Json, release: Release, metadata: String): AppUpdate {
@@ -74,7 +74,7 @@ internal object ReleaseContract {
         requireUpdate(apk.number("size") == size, UpdateProblem.INVALID_METADATA)
         val digest = apk.text("digest")
         if (digest != null) requireUpdate(digest.equals("sha256:$hash", ignoreCase = true), UpdateProblem.INTEGRITY)
-        return AppUpdate(release.version, code, release.notes, release.url(apk, filename), size, hash.lowercase())
+        return AppUpdate(release.version, code, release.notes, release.url(apk, filename), size, hash.lowercase(), release.tag)
     }
 
     fun redirectAllowed(url: HttpUrl): Boolean = url.isHttps && url.port == 443 &&
@@ -119,7 +119,8 @@ internal class GitHubUpdates(private val client: OkHttpClient, private val json:
     }
 
     fun download(update: AppUpdate, file: File, checkpoint: () -> Unit, progress: (Long) -> Unit) {
-        requireUpdate(update.apkUrl == "${UpdateDistribution.REPOSITORY_URL}/releases/download/v${update.version}/KasiCine-${update.version}-debug.apk", UpdateProblem.UNSAFE_REDIRECT)
+        requireUpdate(update.releaseTag == "v${update.version}" || update.releaseTag == "V${update.version}", UpdateProblem.UNSAFE_REDIRECT)
+        requireUpdate(update.apkUrl == "${UpdateDistribution.REPOSITORY_URL}/releases/download/${update.releaseTag}/KasiCine-${update.version}-debug.apk", UpdateProblem.UNSAFE_REDIRECT)
         asset(update.apkUrl, checkpoint).use { response ->
             checkStatus(response)
             val body = response.body ?: throw UpdateException(UpdateProblem.INCOMPLETE_DOWNLOAD)

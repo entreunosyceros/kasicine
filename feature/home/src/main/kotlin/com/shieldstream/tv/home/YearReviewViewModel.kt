@@ -1,6 +1,7 @@
 package com.shieldstream.tv.home
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.shieldstream.tv.domain.ImageShare
 import com.shieldstream.tv.domain.ProfileRepository
@@ -32,8 +33,9 @@ class YearReviewViewModel @Inject constructor(
     private val reviews: YearReviewRepository,
     private val images: ImageShare,
     profiles: ProfileRepository,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
-    val year: Int = Calendar.getInstance().let { YearReview.yearFor(it) ?: it.get(Calendar.YEAR) }
+    val year: Int = savedState.get<String>("year")?.toIntOrNull() ?: YearReview.yearFor(Calendar.getInstance())
     val profile: Profile = profiles.active.value
 
     private val _state = MutableStateFlow<YearUiState>(YearUiState.Loading)
@@ -63,7 +65,7 @@ class YearReviewViewModel @Inject constructor(
     fun share(png: ByteArray) {
         if (_shareUrl.value != null) return
         viewModelScope.launch {
-            _shareUrl.value = withContext(Dispatchers.IO) { runCatching { images.share(png, "bambi-$year.png") }.getOrNull() }
+            _shareUrl.value = withContext(Dispatchers.IO) { runCatching { images.share(png, "kasicine-$year.png") }.getOrNull() }
         }
     }
 

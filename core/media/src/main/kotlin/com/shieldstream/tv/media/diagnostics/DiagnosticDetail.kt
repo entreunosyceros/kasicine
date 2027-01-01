@@ -16,8 +16,8 @@ import com.shieldstream.tv.model.MediaCodecMode
 /** Only allowlisted multimedia metadata and numeric measurements. No arbitrary exception messages or URIs. */
 @OptIn(UnstableApi::class)
 class DiagnosticDetail private constructor(internal val text: String, internal val essential: String = "") {
-    fun withAttempt(candidate: Int, attempt: Int, limit: Int): DiagnosticDetail {
-        val context = "candidate=$candidate attempt=$attempt limit=$limit"
+    fun withAttempt(candidate: Int, attempt: Int, limit: Int, count: Int = 0, reason: String = "unknown"): DiagnosticDetail {
+        val context = "candidate=$candidate attempt=$attempt limit=$limit candidates=$count reason=${symbol(reason)}"
         return DiagnosticDetail("$context $text", "$context $essential")
     }
 
@@ -30,7 +30,15 @@ class DiagnosticDetail private constructor(internal val text: String, internal v
         fun state(position: Long, state: Int, firstFrame: Boolean) =
             DiagnosticDetail("positionMs=$position state=$state firstFrame=$firstFrame")
 
-        fun sourceAttempt(index: Int, attempt: Int = index, limit: Int = 0) = DiagnosticDetail("candidate=$index attempt=$attempt limit=$limit")
+        fun sourceAttempt(index: Int, attempt: Int = index, limit: Int = 0, count: Int = 0, reason: String = "unknown"): DiagnosticDetail {
+            val summary = "candidate=$index attempt=$attempt limit=$limit candidates=$count reason=${symbol(reason)}"
+            return DiagnosticDetail(summary, summary)
+        }
+
+        fun sourceResolution(index: Int, attempt: Int, limit: Int, total: Int, language: Int, result: String, durationMs: Long): DiagnosticDetail {
+            val summary = "candidate=$index attempt=$attempt limit=$limit candidates=$total languagePriority=$language result=${symbol(result)} durationMs=$durationMs"
+            return DiagnosticDetail(summary, summary)
+        }
 
         fun initialization(profile: MemoryProfile, softwareAudio: Boolean, requested: MediaCodecMode = MediaCodecMode.AUTOMATIC, effective: MediaCodecMode = requested) =
             DiagnosticDetail("memoryProfile=${profile.name} preferSoftwareAudio=$softwareAudio codecModeRequested=${requested.name} codecModeEffective=${effective.name}")
@@ -46,9 +54,14 @@ class DiagnosticDetail private constructor(internal val text: String, internal v
         }
 
         fun error(error: PlaybackException, position: Long, state: Int, firstFrame: Boolean,
-                  video: Format?, audio: Format?, videoDecoder: String?, audioDecoder: String?): DiagnosticDetail {
+                  video: Format?, audio: Format?, videoDecoder: String?, audioDecoder: String?,
+                  requested: MediaCodecMode = MediaCodecMode.AUTOMATIC, effective: MediaCodecMode = requested, detailed: Boolean = true): DiagnosticDetail {
             val exo = error as? ExoPlaybackException
-            val essential = "code=${error.errorCode} name=${error.errorCodeName} category=${category(error.errorCode)} type=${error.javaClass.name} firstFrame=$firstFrame"
+            val essential = "code=${error.errorCode} name=${error.errorCodeName} category=${category(error.errorCode)} type=${symbol(error.javaClass.name)} firstFrame=$firstFrame positionMs=$position state=$state " +
+                "codecModeRequested=${requested.name} codecModeEffective=${effective.name} rendererIndex=${exo?.rendererIndex ?: -1} " +
+                "rendererFormat=${formatText(exo?.rendererFormat)} video=${formatText(video)} audio=${formatText(audio)} " +
+                "videoDecoder=${decoderName(videoDecoder)} audioDecoder=${decoderName(audioDecoder)} cause=${codecCause(error)}"
+            if (!detailed) return DiagnosticDetail(essential, essential)
             val causes = generateSequence<Throwable>(error) { it.cause?.takeUnless { cause -> cause === it } }
                 .take(5).joinToString(" | ") { cause ->
                     val codec = when (cause) {
@@ -71,6 +84,15 @@ class DiagnosticDetail private constructor(internal val text: String, internal v
             )
         }
 
+        private fun codecCause(error: PlaybackException): String = generateSequence<Throwable>(error) { it.cause?.takeUnless { cause -> cause === it } }
+            .take(5).firstNotNullOfOrNull { cause ->
+                when (cause) {
+                    is MediaCodecDecoderException -> "decoder=${decoderName(cause.codecInfo?.name)} diagnostic=${codecDiagnostic(cause.diagnosticInfo)}"
+                    is MediaCodec.CodecException -> "codecError=${if (Build.VERSION.SDK_INT >= 23) cause.errorCode else "unknown"} recoverable=${cause.isRecoverable} transient=${cause.isTransient}"
+                    else -> null
+                }
+            } ?: "unknown"
+
         private fun category(code: Int): String = when (code) {
             in 2000..2999 -> "transport"
             in 3000..3999 -> "container/parser"
@@ -87,7 +109,7 @@ class DiagnosticDetail private constructor(internal val text: String, internal v
             return "mime=${mime(format.sampleMimeType)} container=${mime(format.containerMimeType)} " +
                 "width=${format.width} height=${format.height} fps=${format.frameRate} " +
                 "profile=${profile?.first ?: "unknown"} level=${profile?.second ?: "unknown"} " +
-                "bitDepth=${format.colorInfo?.lumaBitdepth ?: -1} channels=${format.channelCount} sampleRate=${format.sampleRate}"
+                "bitDepth=${format.colorInfo?.lumaBitdepth ?: -1} colorSpace=${format.colorInfo?.colorSpace ?: -1} colorTransfer=${format.colorInfo?.colorTransfer ?: -1} colorRange=${format.colorInfo?.colorRange ?: -1} channels=${format.channelCount} sampleRate=${format.sampleRate}"
         }
 
         private fun mime(raw: String?): String = raw?.takeIf { it in KNOWN_MIMES } ?: "unknown"

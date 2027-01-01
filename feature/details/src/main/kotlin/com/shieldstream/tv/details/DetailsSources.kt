@@ -73,7 +73,7 @@ import java.util.Locale
 /** Shows at most [max] language codes and summarises the rest, e.g. "EN/RU/IT +4". */
 internal fun compactLanguages(languages: List<String>, max: Int = 3, spanishFirst: Boolean = false): String {
     // Quien ve en castellano busca «ES»: no puede quedar escondido en el «+22».
-    val ordered = if (spanishFirst) languages.sortedBy { listOf("ES", "LAT").indexOf(it).takeIf { i -> i >= 0 } ?: 2 } else languages
+    val ordered = if (spanishFirst) languages.sortedBy { listOf("ES-ES", "ES", "VOSE", "LAT").indexOf(it.removeSuffix("~")).takeIf { i -> i >= 0 } ?: 4 } else languages
     if (ordered.size <= max) return ordered.joinToString("/")
     return ordered.take(max).joinToString("/") + " +" + (ordered.size - max)
 }

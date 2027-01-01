@@ -63,6 +63,19 @@ class SettingsRepositoryImplTest {
     }
 
     @Test
+    fun `annual review preference defaults on and persists independently`() = runTest {
+        val settings = repository()
+        assertTrue(settings.currentExtras.showYearReview)
+        settings.updateExtras { it.copy(showYearReview = false, tvName = "Salon") }
+        val reopened = repository()
+        assertFalse(reopened.currentExtras.showYearReview)
+        assertEquals("Salon", reopened.currentExtras.tvName)
+        reopened.updateExtras { it.copy(showYearReview = true) }
+        assertTrue(repository().currentExtras.showYearReview)
+        assertEquals("Salon", repository().currentExtras.tvName)
+    }
+
+    @Test
     fun `home row limit defaults to 30 and persists across reloads`() = runTest {
         assertEquals(
             SettingsRepository.DEFAULT_HOME_ROW_ITEM_LIMIT,

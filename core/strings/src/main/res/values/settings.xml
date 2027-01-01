@@ -398,4 +398,8 @@
     <string name="update_unsafe_redirect">An unsafe download destination was rejected.</string>
     <string name="update_install_failed">Android could not install the update.</string>
     <string name="update_install_cancelled">Installation cancelled.</string>
+    <string name="update_before_install">Android will close KasiCine during installation. Your settings, favorites and history will be preserved. Once the update finishes, you can reopen KasiCine.</string>
+    <string name="update_confirm_install">Install update</string>
+    <string name="settings_show_year_review">Show annual review</string>
+    <string name="settings_show_year_review_summary">Show your movie and TV activity for the year in the main menu.</string>
 </resources>

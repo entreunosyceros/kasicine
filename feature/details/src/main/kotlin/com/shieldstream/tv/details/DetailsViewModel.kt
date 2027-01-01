@@ -561,7 +561,7 @@ class DetailsViewModel @Inject constructor(
         }
         if (playDownloaded(c, episode = null, fromStart = fromStart)) return
         when (val s = c.sources) {
-            is SourcesState.Ready -> if (c.eligibleSources(s.sources).isEmpty() && s.pending.isNotEmpty()) {
+            is SourcesState.Ready -> if (shouldWaitForSources(c, s)) {
                 pendingFromStart = fromStart
                 updateContent { it.copy(pendingPlay = true) }
             } else {
@@ -585,7 +585,7 @@ class DetailsViewModel @Inject constructor(
         val sameEpisode = c.selectedEpisode == episode
         val ready = c.sources as? SourcesState.Ready
         if (sameEpisode && ready != null) {
-            if (c.eligibleSources(ready.sources).isEmpty() && ready.pending.isNotEmpty()) {
+            if (shouldWaitForSources(c, ready)) {
                 updateContent { it.copy(pendingPlay = true) }
                 return
             }
@@ -651,7 +651,17 @@ class DetailsViewModel @Inject constructor(
         val key = downloadKey(c, c.selectedEpisode?.takeIf { c.isSeries }) ?: return null
         val savedId = watchProgress.get(key)?.sourceId
         val eligible = c.eligibleSources(ready.sources)
-        return eligible.firstOrNull { it.id == savedId } ?: eligible.firstOrNull()
+        val first = eligible.firstOrNull() ?: return null
+        fun sameLanguageGroup(source: StreamSource) = !(c.spanishFirst || c.spanishOnly) || source.languageEvidence.spanishPriority == first.languageEvidence.spanishPriority
+        eligible.firstOrNull { it.id == savedId && sameLanguageGroup(it) }?.let { return it }
+        if (c.isSeries) {
+            val item = c.details.item
+            val showKey = item.imdbId ?: "${item.type.name}:${item.title}"
+            return com.shieldstream.tv.model.SourceMemory.prefer(eligible, trackMemory?.source(showKey)) {
+                sameLanguageGroup(it) && (it.resolveUrl != null || it.isCached)
+            }.firstOrNull()
+        }
+        return first
     }
 
     fun consumeMessage() = updateContent { it.copy(message = null) }
@@ -772,12 +782,20 @@ class DetailsViewModel @Inject constructor(
         }
     }
 
+    private fun shouldWaitForSources(c: DetailsUiState.Content, ready: SourcesState.Ready): Boolean {
+        if (ready.pending.isEmpty()) return false
+        val eligible = c.eligibleSources(ready.sources)
+        val first = eligible.firstOrNull() ?: return true
+        // The Play button uses the same bounded provider wait as an already pending automatic request.
+        if (eligible.count { it.isCached || it.directUrl != null } < MIN_CACHED_TO_START) return true
+        return (c.spanishFirst || c.spanishOnly) && first.languageEvidence.spanishPriority < 6
+    }
+
     private fun tryStartPendingPlayback() {
         val c = content() ?: return
         if (!c.pendingPlay || !detailsLoaded) return
         val ready = c.sources as? SourcesState.Ready ?: return
-        val enoughCached = c.eligibleSources(ready.sources).count { it.isCached } >= MIN_CACHED_TO_START
-        if (!enoughCached && ready.pending.isNotEmpty()) return
+        if (shouldWaitForSources(c, ready)) return
         updateContent { it.copy(pendingPlay = false) }
         startPlayback(ready.sources, startIndex = 0, fromStart = pendingFromStart)
     }
@@ -798,19 +816,21 @@ class DetailsViewModel @Inject constructor(
             WatchProgress.movieKey(item.id)
         }
         val savedSourceId = if (useSavedSource) watchProgress.get(key)?.sourceId else null
-        val savedIndex = sorted.indexOfFirst { it.id == savedSourceId }
+        val bestLanguage = c.eligibleSources(sorted, includeExcluded).firstOrNull()?.languageEvidence?.spanishPriority
+        fun sameLanguageGroup(source: StreamSource) = !(c.spanishFirst || c.spanishOnly) || source.languageEvidence.spanishPriority == bestLanguage
+        val savedIndex = sorted.indexOfFirst { it.id == savedSourceId && sameLanguageGroup(it) }
         val ordered = if (savedIndex > 0) {
             listOf(sorted[savedIndex]) + sorted.filterIndexed { index, _ -> index != savedIndex }
         } else if (savedIndex < 0 && episode != null && startIndex == 0) {
             val showKey = item.imdbId ?: "${item.type.name}:${item.title}"
-            com.shieldstream.tv.model.SourceMemory.prefer(sorted, trackMemory?.source(showKey)) { it.resolveUrl != null || it.isCached }
+            com.shieldstream.tv.model.SourceMemory.prefer(sorted, trackMemory?.source(showKey)) { sameLanguageGroup(it) && (it.resolveUrl != null || it.isCached) }
         } else {
             sorted
         }
         val queue = c.eligibleSources(ordered.drop(startIndex), includeExcluded)
-            .distinctBy { it.infoHash.lowercase() }
+            .distinctBy { it.infoHash.lowercase().ifBlank { it.id } }
             .filterIndexed { index, s ->
-                index == 0 || s.resolveUrl == null || s.isCached
+                index == 0 || s.directUrl != null || s.resolveUrl == null || s.isCached
             }
             .take(MAX_QUEUE)
         if (queue.isEmpty()) {

@@ -104,7 +104,7 @@ private fun TransferDialog(viewModel: MaintenanceViewModel) {
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         s.peers.forEachIndexed { i, peer ->
-                            TvButton(peer.name, { viewModel.pickPeer(peer) }, if (i == 0) Modifier.focusRequester(first) else Modifier)
+                            TvButton(peer.displayName, { viewModel.pickPeer(peer) }, if (i == 0) Modifier.focusRequester(first) else Modifier)
                         }
                         TvButton(
                             localizedStringResource(StringsR.string.settings_transfer_close),
@@ -118,7 +118,7 @@ private fun TransferDialog(viewModel: MaintenanceViewModel) {
                         when (s.error) {
                             TransferError.WRONG_CODE -> localizedStringResource(StringsR.string.settings_transfer_wrong_code)
                             TransferError.EXPIRED -> localizedStringResource(StringsR.string.settings_transfer_expired)
-                            null -> localizedStringResource(StringsR.string.settings_transfer_enter_code, s.peer.name)
+                            null -> localizedStringResource(StringsR.string.settings_transfer_enter_code, s.peer.displayName)
                         },
                     )
                     Text(
@@ -131,7 +131,7 @@ private fun TransferDialog(viewModel: MaintenanceViewModel) {
                     Spacer(Modifier.height(10.dp))
                     DigitPad(onDigit = viewModel::typeDigit, onDelete = viewModel::deleteDigit, firstRequester = first)
                 }
-                is TransferUiState.Receiving -> Hint(localizedStringResource(StringsR.string.settings_transfer_receiving, s.peer.name))
+                is TransferUiState.Receiving -> Hint(localizedStringResource(StringsR.string.settings_transfer_receiving, s.peer.displayName))
                 TransferUiState.Received -> {
                     Hint(localizedStringResource(StringsR.string.settings_transfer_received))
                     LaunchedEffect(Unit) {

@@ -95,13 +95,6 @@ private val RockPivot = Offset(640f, 755f)
 private val StripBase = Color(0xFF151518)
 private val StripHole = Color(0xFFD9DDE2)
 private val Ground = Offset(640f, 765f)
-private val LetterBoxes = listOf(
-    Rect(280f, 875f, 471f, 1014f),
-    Rect(484f, 875f, 599f, 1014f),
-    Rect(612f, 875f, 730f, 1014f),
-    Rect(741f, 875f, 772f, 1014f),
-    Rect(791f, 875f, 977f, 1014f),
-)
 private val PopBoxes = listOf(
     Rect(242f, 620f, 324f, 707f),
     Rect(273f, 734f, 353f, 812f),
@@ -113,7 +106,7 @@ private val PopBoxes = listOf(
 
 /** En qué orden saltan las palomitas (las del centro primero). */
 private val PopOrder = intArrayOf(4, 1, 0, 3, 2, 5)
-private val CompositionCenter = Offset(628f, 670f)
+private val CompositionCenter = Offset(628f, 550f)
 private const val COMPOSITION_HEIGHT = 865f
 
 /**
@@ -268,7 +261,7 @@ fun IntroScreen(
 private fun warmUp() {
     runCatching {
         val dot = ImageBitmap(1, 1)
-        val fake = IntroImages(dot, List(5) { dot }, List(6) { dot })
+        val fake = IntroImages(dot, List(6) { dot })
         val target = ImageBitmap(96, 54)
         val ribbon = FilmRibbon()
         val strip = Path()
@@ -312,7 +305,6 @@ private const val CALM_FRAMES = 8
 
 private class IntroImages(
     val body: ImageBitmap,
-    val letters: List<ImageBitmap>,
     val pops: List<ImageBitmap>,
 ) {
     companion object {
@@ -332,10 +324,7 @@ private class IntroImages(
                 return bitmap.asImageBitmap().also { it.prepareToDraw() }
             }
             return IntroImages(
-                body = img(R.drawable.intro_body),
-                letters = listOf(
-                    R.drawable.intro_b1, R.drawable.intro_a, R.drawable.intro_m, R.drawable.intro_b2, R.drawable.intro_i,
-                ).map(::img),
+                body = img(R.drawable.kasicine_splash),
                 pops = listOf(
                     R.drawable.intro_pop1, R.drawable.intro_pop2, R.drawable.intro_pop3,
                     R.drawable.intro_pop4, R.drawable.intro_pop5, R.drawable.intro_pop6,
@@ -450,7 +439,6 @@ private fun DrawScope.drawScene(
         scale(unit, unit, Offset.Zero)
     }) {
         drawLogo(t, CatPose.at(t), images, ribbon)
-        drawLetters(t, images)
     }
 
     // Solo si tarda: línea fina que barre de lado a lado.
@@ -561,7 +549,10 @@ private fun DrawScope.drawLogo(t: Float, pose: CatPose, images: IntroImages, rib
         rotate(pose.rock, RockPivot)
         scale(pose.breath, pose.breath, BodyCenter)
     }) {
-        drawPiece(images.body, BodyBox, 1f)
+        val scale = min(BodyBox.width / images.body.width, BodyBox.height / images.body.height)
+        val width = images.body.width * scale
+        val height = images.body.height * scale
+        drawPiece(images.body, Rect(BodyBox.center.x - width / 2f, BodyBox.bottom - height, BodyBox.center.x + width / 2f, BodyBox.bottom), 1f)
     }
 }
 
@@ -584,24 +575,6 @@ private fun DrawScope.drawPopcorn(t: Float, land: Float, images: IntroImages) {
             scale(sc, sc, box.center)
         }) {
             drawPiece(images.pops[i], box, min(1f, p * 5f))
-        }
-    }
-}
-
-/** KasiCine: los grupos de letras caen y rebotan en la secuencia original. */
-private fun DrawScope.drawLetters(t: Float, images: IntroImages) {
-    LetterBoxes.forEachIndexed { i, box ->
-        val start = CatPose.LAND + 770f + i * 85f
-        val p = segment(t, start, start + 680f)
-        if (p <= 0f) return@forEachIndexed
-        val dy = -340f * (1f - bounceOut(p))
-        val tilt = (1f - easeOutCubic(p)) * (if (i % 2 == 0) -14f else 12f)
-        val bottom = Offset(box.center.x, box.bottom)
-        withTransform({
-            translate(0f, dy)
-            rotate(tilt, bottom)
-        }) {
-            drawPiece(images.letters[i], box, min(1f, p * 3.5f))
         }
     }
 }
@@ -788,17 +761,6 @@ private fun easeOutBack(x: Float): Float {
     val c1 = 1.70158f
     val c3 = c1 + 1f
     return 1f + c3 * (x - 1f).pow(3) + c1 * (x - 1f).pow(2)
-}
-
-private fun bounceOut(x: Float): Float {
-    val n1 = 7.5625f
-    val d1 = 2.75f
-    return when {
-        x < 1f / d1 -> n1 * x * x
-        x < 2f / d1 -> { val y = x - 1.5f / d1; n1 * y * y + 0.75f }
-        x < 2.5f / d1 -> { val y = x - 2.25f / d1; n1 * y * y + 0.9375f }
-        else -> { val y = x - 2.625f / d1; n1 * y * y + 0.984375f }
-    }
 }
 
 /**

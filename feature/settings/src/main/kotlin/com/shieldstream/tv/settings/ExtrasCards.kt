@@ -88,6 +88,7 @@ class ExtrasViewModel @Inject constructor(
     fun setHideSpoilers(enabled: Boolean) = update { it.copy(hideSpoilers = enabled) }
     fun setAskRating(enabled: Boolean) = update { it.copy(askRating = enabled) }
     fun setPauseInfo(enabled: Boolean) = update { it.copy(pauseInfo = enabled) }
+    fun setShowYearReview(show: Boolean) = update { it.copy(showYearReview = show) }
     fun setTvName(name: String?) = update { it.copy(tvName = name) }
     fun shiftBackup(delta: Int) {
         val options = listOf<String?>(null) + backupOptions.value.map { it.name }
@@ -163,6 +164,17 @@ internal fun ScreensaverSetting(viewModel: ExtrasViewModel = hiltViewModel()) {
         },
         selected = selected,
         onSelect = { viewModel.shiftScreensaver(it - selected) },
+    )
+}
+
+@Composable
+internal fun ShowYearReviewSetting(viewModel: ExtrasViewModel = hiltViewModel()) {
+    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    SwitchSetting(
+        title = localizedStringResource(StringsR.string.settings_show_year_review),
+        help = localizedStringResource(StringsR.string.settings_show_year_review_summary),
+        checked = prefs.showYearReview,
+        onChange = viewModel::setShowYearReview,
     )
 }
 

@@ -127,7 +127,8 @@ fun HomeScreen(
                 onPlaySomething(item, target)
             },
             onOpenCategory = onOpenCategory,
-            onWhatToWatch = onWhatToWatch.takeIf { !viewModel.kidsProfile },
+            onWhatToWatch = onWhatToWatch,
+            sectionFilter = filter,
             year = year,
             onYear = onYear,
             onRemoveContinue = viewModel::removeFromContinue,
@@ -160,6 +161,7 @@ private fun HomeContent(
     onPlaySomething: (CatalogItem, EpisodeTarget?) -> Unit,
     onOpenCategory: (Category) -> Unit,
     onWhatToWatch: (() -> Unit)?,
+    sectionFilter: HomeFilter,
     year: Int?,
     onYear: () -> Unit,
     onRemoveContinue: (CatalogItem) -> Unit,
@@ -177,6 +179,8 @@ private fun HomeContent(
 ) {
     HomePage(
         rows = rows,
+        sectionFilter = sectionFilter,
+        gridViewModel = hiltViewModel(),
         onItemClick = onItemClick,
         onContinueClick = onContinueClick,
         onNewEpisodeClick = onNewEpisodeClick,
@@ -196,7 +200,6 @@ private fun HomeContent(
             onPlay = { onPlaySomething(it, null) },
             onOpenCategory = onOpenCategory,
             onSurprise = { surprisePick(rows, featured)?.let(onItemClick) },
-            onPlaySomething = { playSomethingPick(rows, featured)?.let { playPick(it, onPlaySomething) } },
             onWhatToWatch = onWhatToWatch,
             year = year,
             onYear = onYear,
@@ -206,17 +209,6 @@ private fun HomeContent(
             onTopBarFocusConsumed = onTopBarFocusConsumed,
         ),
     )
-}
-
-private fun playPick(pick: PlaySomethingPick, play: (CatalogItem, EpisodeTarget?) -> Unit) = when (pick) {
-    is PlaySomethingPick.UpNext -> play(pick.item, EpisodeTarget(pick.episode.season, pick.episode.number))
-    is PlaySomethingPick.NewEpisode -> play(pick.item, EpisodeTarget(pick.episode.season, pick.episode.number))
-    is PlaySomethingPick.Continue -> {
-        val season = pick.info.season
-        val episode = pick.info.episode
-        play(pick.item, if (season != null && episode != null) EpisodeTarget(season, episode) else null)
-    }
-    is PlaySomethingPick.Title -> play(pick.item, null)
 }
 
 internal val BillboardBackground: Brush get() = AppColors.ScreenGradient
