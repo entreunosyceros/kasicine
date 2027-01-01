@@ -1,6 +1,6 @@
 <div align="center">
-
-<img src="branding/icon.png" alt="Logotipo oficial de KasiCine" width="145" />
+  
+<img width="512" height="512" alt="icon" src="https://github.com/user-attachments/assets/f812d432-d904-4f9a-bf09-55cee34d7bab" />
 
 # KasiCine
 
